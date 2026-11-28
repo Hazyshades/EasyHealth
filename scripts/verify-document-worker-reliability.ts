@@ -27,6 +27,14 @@ const staleJobs: ReclaimableJob[] = [
     max_attempts: 3,
     started_at: "2026-07-17T10:00:00.000Z",
   },
+  {
+    id: "deleting-job",
+    document_id: "document-deleting",
+    profile_id: "profile-c",
+    attempts: 1,
+    max_attempts: 3,
+    started_at: "2026-07-17T10:00:00.000Z",
+  },
 ];
 const requeued: string[] = [];
 const failed: string[] = [];
@@ -39,10 +47,13 @@ const summary = await reclaimStaleJobs(
       return staleJobs;
     },
     async requeue(job) {
+      if (job.id === "deleting-job") return false;
       requeued.push(job.id);
+      return true;
     },
     async fail(job) {
       failed.push(job.id);
+      return true;
     },
   },
   {

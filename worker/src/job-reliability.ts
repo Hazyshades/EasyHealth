@@ -13,8 +13,8 @@ export type ReclaimableJob = {
 
 export type StaleJobActions = {
   list(cutoffIso: string): Promise<ReclaimableJob[]>;
-  requeue(job: ReclaimableJob, message: string): Promise<void>;
-  fail(job: ReclaimableJob, message: string): Promise<void>;
+  requeue(job: ReclaimableJob, message: string): Promise<boolean>;
+  fail(job: ReclaimableJob, message: string): Promise<boolean>;
 };
 
 export type ReclaimSummary = {
@@ -36,11 +36,14 @@ export async function reclaimStaleJobs(
   for (const job of jobs) {
     const message = `Document processing timed out after ${timeoutMinutes} minutes`;
     if (job.attempts < job.max_attempts) {
-      await actions.requeue(job, `${message}; queued for retry`);
-      summary.requeued += 1;
+      const reclaimed = await actions.requeue(
+        job,
+        `${message}; queued for retry`,
+      );
+      if (reclaimed) summary.requeued += 1;
     } else {
-      await actions.fail(job, message);
-      summary.failed += 1;
+      const failed = await actions.fail(job, message);
+      if (failed) summary.failed += 1;
     }
   }
 

@@ -235,10 +235,10 @@ async function reclaimStaleProcessingJobs() {
         }));
       },
       async requeue(job, message) {
-        await reclaimAttempt(job, message, false);
+        return reclaimAttempt(job, message, false);
       },
       async fail(job, message) {
-        await reclaimAttempt(job, message, true);
+        return reclaimAttempt(job, message, true);
       },
     },
     {
@@ -267,9 +267,9 @@ async function reclaimAttempt(
     console.error(
       `Stale processing job ${job.id} has no active fenced attempt; leaving it for manual review`,
     );
-    return;
+    return false;
   }
-  const { error } = await supabase.rpc("reclaim_document_processing_attempt", {
+  const { data, error } = await supabase.rpc("reclaim_document_processing_attempt", {
     p_attempt_id: job.processing_attempt_id,
     p_lease_token: job.lease_token,
     p_write_generation: job.captured_write_generation,
@@ -279,6 +279,10 @@ async function reclaimAttempt(
   if (error) {
     throw new Error(`Stale attempt reclaim failed: ${error.message}`);
   }
+  if (typeof data !== "boolean") {
+    throw new Error("Stale attempt reclaim returned an invalid result");
+  }
+  return data;
 }
 
 async function tick() {
