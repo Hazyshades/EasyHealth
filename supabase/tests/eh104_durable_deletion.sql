@@ -1,6 +1,6 @@
 -- EH-104: durable document deletion schema, tombstone, retention, and writer fences.
 begin;
-select plan(62);
+select plan(70);
 
 select has_table(
   'public',
@@ -484,6 +484,87 @@ select is(
   'completed owner upload marks the document complete'
 );
 
+insert into public.document_processing_jobs (
+  id,
+  document_id,
+  profile_id,
+  job_type,
+  status,
+  attempts,
+  max_attempts,
+  started_at
+) values (
+  '00000000-0000-0000-0000-000000104009',
+  '00000000-0000-0000-0000-000000104002',
+  '00000000-0000-0000-0000-000000104001',
+  'extract',
+  'processing',
+  1,
+  3,
+  now() - interval '1 hour'
+);
+insert into public.document_processing_attempts (
+  id,
+  job_id,
+  document_id,
+  profile_id,
+  attempt_number,
+  captured_write_generation,
+  lease_token,
+  lease_expires_at,
+  last_heartbeat_at
+) values (
+  '00000000-0000-0000-0000-000000104010',
+  '00000000-0000-0000-0000-000000104009',
+  '00000000-0000-0000-0000-000000104002',
+  '00000000-0000-0000-0000-000000104001',
+  1,
+  0,
+  '00000000-0000-0000-0000-000000104011',
+  now() - interval '1 minute',
+  now() - interval '1 hour'
+);
+insert into public.document_processing_jobs (
+  id,
+  document_id,
+  profile_id,
+  job_type,
+  status,
+  attempts,
+  max_attempts,
+  started_at
+) values (
+  '00000000-0000-0000-0000-000000104012',
+  '00000000-0000-0000-0000-000000104007',
+  '00000000-0000-0000-0000-000000104001',
+  'extract',
+  'processing',
+  1,
+  3,
+  now() - interval '1 hour'
+);
+insert into public.document_processing_attempts (
+  id,
+  job_id,
+  document_id,
+  profile_id,
+  attempt_number,
+  captured_write_generation,
+  lease_token,
+  lease_expires_at,
+  last_heartbeat_at
+) values (
+  '00000000-0000-0000-0000-000000104013',
+  '00000000-0000-0000-0000-000000104012',
+  '00000000-0000-0000-0000-000000104007',
+  '00000000-0000-0000-0000-000000104001',
+  1,
+  0,
+  '00000000-0000-0000-0000-000000104014',
+  now() - interval '1 minute',
+  now() - interval '1 hour'
+);
+
 insert into public.ai_invocations (
   profile_id,
   document_id,
@@ -521,6 +602,70 @@ select is(
   (select write_generation from public.documents where id = '00000000-0000-0000-0000-000000104002'),
   1::bigint,
   'tombstone increments the shared write generation'
+);
+select is(
+  public.reclaim_document_processing_attempt(
+    '00000000-0000-0000-0000-000000104013'::uuid,
+    '00000000-0000-0000-0000-000000104014'::uuid,
+    0,
+    'worker reclaimer test',
+    false
+  ),
+  true,
+  'stale reclaim still requeues an active document job'
+);
+select is(
+  (select status from public.document_processing_jobs
+   where id = '00000000-0000-0000-0000-000000104012'),
+  'queued',
+  'active-document reclaim returns the job to the queue'
+);
+select is(
+  (select state from public.document_processing_attempts
+   where id = '00000000-0000-0000-0000-000000104013'),
+  'reclaimed',
+  'active-document reclaim terminals its stale attempt'
+);
+select is(
+  public.reclaim_document_processing_attempt(
+    '00000000-0000-0000-0000-000000104010'::uuid,
+    '00000000-0000-0000-0000-000000104011'::uuid,
+    0,
+    'worker reclaimer test',
+    false
+  ),
+  false,
+  'stale reclaim is a no-op after the document tombstone'
+);
+select is(
+  (select status from public.document_processing_jobs
+   where id = '00000000-0000-0000-0000-000000104009'),
+  'processing',
+  'deletion-race reclaim does not requeue the job'
+);
+select is(
+  (select state from public.document_processing_attempts
+   where id = '00000000-0000-0000-0000-000000104010'),
+  'active',
+  'deletion-race reclaim leaves lease state to the deletion finalizer'
+);
+select is(
+  (select cancellation_requested from public.document_processing_attempts
+   where id = '00000000-0000-0000-0000-000000104010'),
+  true,
+  'deletion cancellation remains requested after the reclaim no-op'
+);
+select throws_ok(
+  $$select public.reclaim_document_processing_attempt(
+    '00000000-0000-0000-0000-000000104099'::uuid,
+    '00000000-0000-0000-0000-000000104011'::uuid,
+    0,
+    'worker reclaimer test',
+    false
+  )$$,
+  'P0001',
+  'processing_attempt_not_found',
+  'reclaim still raises non-deletion lease errors'
 );
 select is(
   (select count(*)::int
