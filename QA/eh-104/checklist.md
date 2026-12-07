@@ -163,22 +163,42 @@ the empty-list stability interval.
       publication writes; pgTAP covers rejected child and AI writes after tombstone
       when the database target is available.
 - [x] **Duplicate-audit purge regression:** CI run
-      [#46133584216](https://github.com/Hazyshades/EasyHealth/actions/runs/46133584216),
-      database job step `Run EH-104 durable deletion database contract`, passed.
-      It proves direct deletion is rejected outside the purge context and the
-      finalizer purges document-linked audit rows only inside
-      `eh104.deletion_purge`. Local execution remains unavailable (no Supabase CLI,
-      local database, or Docker). The overall CI run failed separately at
-      `Verify every test suite is workflow-reachable` due unrelated EH-170
-      coverage omissions. Migration `107` is not applied to production.
+      [#46187928761](https://github.com/Hazyshades/EasyHealth/actions/runs/46187928761),
+      database job `Run EH-104 durable deletion database contract`, passed.
+      It rejects direct audit deletion outside the purge context and verifies
+      that the finalizer purges document-linked audit rows only inside
+      `eh104.deletion_purge`.
+- [x] **Stale reclaim / deletion race:** the same database contract verifies
+      normal reclaim still requeues an active-document job, reclaim after a
+      tombstone returns `false` without changing the active attempt or clearing
+      cancellation, and non-deletion `P0001` errors still propagate.
+      `corepack pnpm test:document-worker` and
+      `corepack pnpm --dir worker exec tsc --noEmit` passed. The local database
+      command could not connect to `127.0.0.1:54322`; Docker is unavailable.
+- [x] **Production rollout:** migrations `101`–`108` are applied. The ordered
+      production push applied `101`–`107`, followed by migration `108` with
+      `--skip-vault`; read-only remote history confirms versions `106`–`108`.
+      The live reclaim RPC returns `boolean` and treats only
+      `P0001/document_deleting` as a no-op. The duplicate-audit trigger remains
+      enabled and its purge-only GUC guard is unchanged. Railway deployment
+      for `39b9ac8` succeeded. No live end-to-end deletion was run.
+- [ ] **CI verification gap:** the database and integration jobs in run
+      `#46187928761` passed; the overall run failed at
+      `Verify every test suite is workflow-reachable` because EH-170 suites are
+      not wired into the workflow. The local `pnpm typecheck:worker` wrapper
+      also cannot find its nested `pnpm` command; the direct Corepack
+      TypeScript command above passed.
 - [ ] **Document delete:** owner DELETE returns `202` and the operation status
       route is owner-scoped; repeated DELETE returns the same operation id on a
       target with migrations `079`–`082`.
 - [ ] **Final purge:** cleanup proves recursive paginated storage removal,
       expired-intent sweep, two stable empty listings, whole-row derivative
       deletion, receipt completion, and receipt expiry pruning.
-- [ ] **Worker verification:** `pnpm typecheck:worker` passes after worker
-      dependencies are installed; no legacy direct Storage upload remains.
+- [x] **Worker TypeScript check:** `corepack pnpm --dir worker exec tsc --noEmit`
+      passed. The local `pnpm typecheck:worker` wrapper still expects `pnpm`
+      on PATH.
+- [ ] **Legacy Storage-path scan:** no new static scan was run for this
+      reclaimer-only change.
 - [ ] **Worker lab reprocess:** laboratory clear supersedes extracted rows and
       does not delete-then-orphan revision lineage; instrumental path unchanged.
 - [ ] **Reviewed maturity:** acceptance/correction still reject non-reviewed

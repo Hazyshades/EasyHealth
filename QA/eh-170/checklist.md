@@ -168,6 +168,18 @@ are available; enabled browser evidence remains pending.
   `091`–`094` without matching migration files; those entries were repaired as
   reverted locally before applying migrations `095`–`106`. No remote migration
   history was changed.
+- [x] **Production schema rollout (2026-11-28):** migrations `101`–`108` are
+  applied with Vault updates skipped. The read-only remote history check
+  confirmed `106`–`108`; migrations `101`–`107` had already been verified
+  before migration `108`. No EH-170 feature flag, DPA/region approval, retention
+  value, provider, or cohort setting was changed; the `doctor-recordings`
+  bucket remains private.
+- [ ] **Production workflow verification:** CI run
+  [#46187928761](https://github.com/Hazyshades/EasyHealth/actions/runs/46187928761)
+  passed its database and integration jobs. The overall run failed at
+  `Verify every test suite is workflow-reachable` because EH-170 suites are not
+  wired into that workflow. Enabled-cohort browser, provider, and retention
+  evidence remains pending.
 - [ ] Enabled-cohort browser run — required for Clinic and Dictaphone live
   controls; the disabled preview is covered by EH170-UI-01.
 - [ ] Provider adapter smoke — required with an approved transcription provider
