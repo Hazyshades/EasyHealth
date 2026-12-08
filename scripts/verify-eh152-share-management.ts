@@ -164,6 +164,69 @@ for (const forbidden of [
   );
 }
 
+const privateSourceFields = {
+  token_digest: "synthetic-private-digest",
+  pin_hash: "synthetic-private-pin-hash",
+  pin_salt: "synthetic-private-pin-salt",
+  storage_path: "private/source.pdf",
+  raw_ip: "192.0.2.10",
+  user_agent: "synthetic-full-user-agent",
+  token: "bearer-token",
+};
+const hostileEvent = {
+  ...events[0]!,
+  ...privateSourceFields,
+  resource_kind: "private/source.pdf",
+  client_class: "synthetic-full-user-agent 192.0.2.10 bearer-token",
+};
+const privacyProjection = projectOwnerShares(
+  OWNER_ID,
+  [{ ...links[0]!, ...privateSourceFields }],
+  [hostileEvent],
+  NOW,
+);
+assert.deepEqual(privacyProjection[0]!.access_history, [{
+  occurred_at: events[0]!.occurred_at,
+  result: "allowed",
+  resource_kind: "resource",
+  client_class: "unknown",
+}]);
+for (const value of Object.values(privateSourceFields)) {
+  assert.equal(JSON.stringify(privacyProjection).includes(value), false);
+}
+assert.deepEqual(
+  projectOwnerShares(OWNER_ID, [links[0]!], [
+    { ...events[0]!, retention_expires_at: NOW.toISOString() },
+    { ...events[0]!, retention_expires_at: "invalid" },
+    { ...events[0]!, occurred_at: "invalid" },
+  ], NOW)[0]!.access_history,
+  [],
+  "expired, unbounded, or invalid events must not be exposed",
+);
+
+const untouchedLinks = structuredClone(links);
+const untouchedEvents = structuredClone(events);
+const noSuccessfulAccess = projectOwnerShares(
+  OWNER_ID,
+  [{ ...links[0]!, last_accessed_at: null }],
+  [
+    { ...events[0]!, result: "denied" },
+    { ...events[0]!, result: "pin_invalid", resource_kind: "pin" },
+  ],
+  NOW,
+);
+assert.equal(noSuccessfulAccess[0]!.last_accessed_at, null);
+projectOwnerShares(OWNER_ID, links, [...events].reverse(), NOW);
+assert.deepEqual(links, untouchedLinks, "management must not write access timestamps");
+assert.deepEqual(events, untouchedEvents, "management must not mutate source events");
+assert.equal(projectOwnerShares(OWNER_ID, [
+  { ...links[0]!, expires_at: NOW.toISOString() },
+], [], NOW)[0]!.status, "expired");
+assert.equal(projectOwnerShares(OWNER_ID, [
+  { ...links[0]!, expires_at: NOW.toISOString(), revoked_at: NOW.toISOString() },
+], [], NOW)[0]!.status, "revoked");
+assert.deepEqual(projectOwnerShares(OTHER_OWNER_ID, links, events, NOW).map((share) => share.id), ["other-profile-share"]);
+
 process.env.SHARE_TOKEN_KEY_RING = JSON.stringify({
   "2026-01": "synthetic-share-token-key-strong",
 });

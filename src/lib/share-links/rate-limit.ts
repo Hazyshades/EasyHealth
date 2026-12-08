@@ -46,6 +46,13 @@ function rateLimitPepper(): string {
   return value;
 }
 
+export function assertShareRateLimitConfiguration(): void {
+  rateLimitPepper();
+  boundedSetting("SHARE_RATE_LIMIT_WINDOW_SECONDS", 60, 10, 300);
+  boundedSetting("SHARE_RATE_LIMIT_REQUESTER_FAILURES", 30, 1, 300);
+  boundedSetting("SHARE_RATE_LIMIT_TOKEN_FAILURES", 10, 1, 100);
+}
+
 function dimensionDigest(dimension: string, value: string): string {
   return createHmac("sha256", rateLimitPepper())
     .update(`${dimension}:${value}`, "utf8")

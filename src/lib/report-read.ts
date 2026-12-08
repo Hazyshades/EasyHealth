@@ -76,7 +76,7 @@ type ReportRow = {
   content: unknown;
 };
 
-type MappingRow = {
+export type MappingRow = {
   source_id: string;
   source_kind: string;
   source_row_id: string;
@@ -111,7 +111,7 @@ function unavailableForMode(
 ): ReportReadUnavailable {
   return { status: "unavailable", reason };
 }
-async function findUnavailableSourceIds(
+export async function findUnavailableSourceIds(
   mappings: MappingRow[],
   profileId: string,
 ): Promise<Set<string>> {
@@ -390,7 +390,7 @@ export async function resolveReportRead(options: {
 
     return {
       status: "structured",
-      can_share: false,
+      can_share: true,
       can_export: true,
       report: {
         id: row.id,

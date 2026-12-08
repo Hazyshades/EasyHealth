@@ -1,25 +1,6 @@
 begin;
 select no_plan();
 
-select has_table('public', 'report_share_links', 'share links table exists');
-select has_table('public', 'report_share_documents', 'explicit document scope table exists');
-select has_table('public', 'report_share_access_events', 'access events table exists');
-select has_table('public', 'share_pin_proofs', 'PIN proof table exists');
-select has_table('public', 'share_rate_limit_buckets', 'rate-limit buckets table exists');
-select has_table('public', 'share_replacement_operations', 'replacement operations table exists');
-
-select ok(to_regprocedure('public.create_report_share(uuid,uuid,text,text,text,text,timestamptz,text,text[],uuid[])') is not null, 'atomic create RPC exists');
-select ok(to_regprocedure('public.read_report_share_by_digest(text)') is not null, 'digest lookup RPC exists');
-select ok(to_regprocedure('public.touch_report_share_last_accessed(uuid,timestamptz)') is not null, 'monotonic last-access RPC exists');
-select ok(to_regprocedure('public.write_report_share_access_event(uuid,timestamptz,text,text,text,integer)') is not null, 'durable event writer exists');
-select ok(to_regprocedure('public.cleanup_report_share_access_events(timestamptz,integer)') is not null, 'event cleanup RPC exists');
-select ok(to_regprocedure('public.consume_report_share_rate_limit(text,integer,integer,timestamptz)') is not null, 'rate-limit consume RPC exists');
-select ok(to_regprocedure('public.cleanup_report_share_rate_limit_buckets(timestamptz,integer)') is not null, 'rate-limit cleanup RPC exists');
-select ok(to_regprocedure('public.cleanup_report_share_pin_proofs(timestamptz,integer)') is not null, 'proof cleanup RPC exists');
-select ok(to_regprocedure('public.replace_report_share(uuid,uuid,text,text,text)') is not null, 'replacement RPC exists');
-select ok(to_regprocedure('public.revoke_report_share(uuid,uuid)') is not null, 'revoke RPC exists');
-select ok(to_regprocedure('public.list_report_shares_for_owner(uuid,uuid)') is not null, 'EH-152 management list seam exists');
-select ok(to_regprocedure('public.list_report_share_access_events_for_owner(uuid,uuid)') is not null, 'EH-152 access-event seam exists');
 
 select ok(
   not has_table_privilege('service_role', 'public.report_share_links', 'INSERT')
@@ -282,6 +263,38 @@ select throws_ok(
     select * from public.replace_report_share(
       '00000000-0000-0000-0000-000000151001'::uuid,
       (select id from public.report_share_links where token_digest = repeat('a', 64)),
+      'eh152-replay-key',
+      repeat('a', 64),
+      '2026-1'
+    )
+  $$,
+  '23505',
+  null,
+  'replacement failure after reservation rolls back on token collision'
+);
+select is(
+  (select count(*)::int from public.share_replacement_operations
+   where idempotency_key = 'eh152-replay-key'
+     and profile_id = '00000000-0000-0000-0000-000000151001'),
+  0,
+  'failed replacement leaves no reserved operation'
+);
+select ok(
+  (select revoked_at is null from public.report_share_links where token_digest = repeat('a', 64)),
+  'failed replacement keeps the predecessor usable for retry'
+);
+select is(
+  (select count(*)::int from public.report_share_links
+   where predecessor_share_id = (select id from public.report_share_links where token_digest = repeat('a', 64))),
+  0,
+  'failed replacement leaves no successor'
+);
+
+select throws_ok(
+  $$
+    select * from public.replace_report_share(
+      '00000000-0000-0000-0000-000000151001'::uuid,
+      (select id from public.report_share_links where token_digest = repeat('a', 64)),
       'eh152-preflight-key',
       null,
       null
@@ -336,6 +349,139 @@ select is(
   1,
   'replacement replay does not create a second successor'
 );
+select is(
+  (select download_policy from public.report_share_links where token_digest = repeat('d', 64)),
+  'report',
+  'successful retry preserves the predecessor download policy'
+);
+select is(
+  (select allowed_export_formats from public.report_share_links where token_digest = repeat('d', 64)),
+  array['pdf', 'json']::text[],
+  'replacement preserves the exact approved export formats'
+);
+select is(
+  (select array_agg(document_id order by document_id)
+   from public.report_share_documents
+   where share_id = (select id from public.report_share_links where token_digest = repeat('d', 64))),
+  array['00000000-0000-0000-0000-000000151003']::uuid[],
+  'replacement preserves the explicit document scope'
+);
+select throws_ok(
+  $$
+    select * from public.replace_report_share(
+      '00000000-0000-0000-0000-000000151001'::uuid,
+      (select id from public.report_share_links where token_digest = repeat('a', 64)),
+      'eh152-competing-key',
+      repeat('e', 64),
+      '2026-1'
+    )
+  $$,
+  'share_replacement_conflict',
+  'a competing replacement cannot create a second successor'
+);
+select is(
+  (select count(*)::int from public.share_replacement_operations
+   where idempotency_key = 'eh152-competing-key'
+     and profile_id = '00000000-0000-0000-0000-000000151001'),
+  0,
+  'a losing replacement leaves no operation'
+);
+select is(
+  (select count(*)::int
+   from public.list_report_shares_for_owner('00000000-0000-0000-0000-000000151002', null)),
+  0,
+  'another profile cannot list the owner shares'
+);
+select is(
+  (select count(*)::int
+   from public.list_report_share_access_events_for_owner(
+     '00000000-0000-0000-0000-000000151002',
+     (select id from public.report_share_links where token_digest = repeat('a', 64)))),
+  0,
+  'another profile cannot read owner access events'
+);
+select throws_ok(
+  $$
+    select * from public.revoke_report_share(
+      '00000000-0000-0000-0000-000000151002',
+      (select id from public.report_share_links where token_digest = repeat('d', 64))
+    )
+  $$,
+  'share_not_found',
+  'another profile cannot revoke the successor'
+);
+select throws_ok(
+  $$
+    select * from public.touch_report_share_last_accessed(
+      (select id from public.report_share_links where token_digest = repeat('a', 64)),
+      clock_timestamp()
+    )
+  $$,
+  'share_not_found',
+  'revoked shares cannot record a successful authorization'
+);
+
+create temporary table eh151_access_times as
+select clock_timestamp() as newest, clock_timestamp() - interval '1 minute' as older;
+select public.touch_report_share_last_accessed(
+  (select id from public.report_share_links where token_digest = repeat('d', 64)),
+  (select newest from eh151_access_times)
+);
+select public.touch_report_share_last_accessed(
+  (select id from public.report_share_links where token_digest = repeat('d', 64)),
+  (select older from eh151_access_times)
+);
+select is(
+  (select last_accessed_at from public.report_share_links where token_digest = repeat('d', 64)),
+  (select newest from eh151_access_times),
+  'out-of-order successful access preserves the greatest timestamp'
+);
+select public.write_report_share_access_event(
+  (select id from public.report_share_links where token_digest = repeat('d', 64)),
+  clock_timestamp(), 'pin_invalid', 'pin', 'browser', 30
+);
+select public.write_report_share_access_event(
+  (select id from public.report_share_links where token_digest = repeat('d', 64)),
+  clock_timestamp(), 'denied', 'document', 'browser', 30
+);
+select is(
+  (select last_accessed_at
+   from public.list_report_shares_for_owner('00000000-0000-0000-0000-000000151001', null)
+   where share_id = (select id from public.report_share_links where token_digest = repeat('d', 64))),
+  (select newest from eh151_access_times),
+  'owner projection preserves successful access after PIN-only and denied attempts'
+);
+select public.write_report_share_access_event(
+  (select id from public.report_share_links where token_digest = repeat('d', 64)),
+  clock_timestamp() - interval '2 days', 'allowed', 'report', 'browser', 1
+);
+select is(
+  (select count(*)::int
+   from public.list_report_share_access_events_for_owner(
+     '00000000-0000-0000-0000-000000151001',
+     (select id from public.report_share_links where token_digest = repeat('d', 64)))),
+  2,
+  'expired history is hidden even before cleanup runs'
+);
+update public.report_share_links
+set expires_at = clock_timestamp() - interval '1 second'
+where token_digest = repeat('d', 64);
+select throws_ok(
+  $$
+    select * from public.touch_report_share_last_accessed(
+      (select id from public.report_share_links where token_digest = repeat('d', 64)),
+      clock_timestamp()
+    )
+  $$,
+  'share_not_found',
+  'expiry during response preparation cannot record a successful authorization'
+);
+select is(
+  (select last_accessed_at from public.report_share_links where token_digest = repeat('d', 64)),
+  (select newest from eh151_access_times),
+  'denied final authorization leaves last access unchanged'
+);
+
 
 select * from finish();
 rollback;

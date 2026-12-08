@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { NextRequest } from "next/server";
 import {
   hashSharePin,
   verifySharePin,
@@ -22,6 +23,7 @@ import {
 import { consumeShareFailureRateLimits } from "../src/lib/share-links/rate-limit";
 import {
   configureShareTestEnvironment,
+  createPublicShareHttpFixture,
   ingressRuntime,
   SHARE_TEST_TOKEN_KEYS,
   signedIngressRequest,
@@ -147,7 +149,287 @@ async function main(): Promise<void> {
     { format: "json", label: "JSON" },
   ]);
 
+  await verifyPublicResourceBoundaries();
   console.log("EH-151 scoped share route fixtures passed");
+}
+
+async function verifyPublicResourceBoundaries(): Promise<void> {
+  process.env.SKIP_ENV_VALIDATION = "1";
+  process.env.NEXT_PUBLIC_SUPABASE_URL = "https://eh151-supabase.test";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "fixture-service-role-key";
+  // Server modules capture environment at import time; these fixtures set an isolated transport first.
+  const api = await import("../src/app/api/share/[token]/route");
+  const raw = await import("../src/app/api/share/[token]/documents/[documentId]/route");
+  const exports = await import("../src/app/api/share/[token]/export/route");
+  const pin = await import("../src/app/api/share/[token]/pin/route");
+  const authorization = await import("../src/lib/share-links/authorization");
+  const reportRead = await import("../src/lib/report-read");
+  const originalFetch = globalThis.fetch;
+  const originalIngressRuntime = globalThis.__easyhealthTrustedIngressRuntime;
+  const generated = generateShareToken();
+  const hashedPin = await hashSharePin("2468");
+  const fixture = createPublicShareHttpFixture(generated.tokenDigest, hashedPin);
+  const { state, documentId } = fixture;
+  const activeExpiry = state.share.expires_at;
+  globalThis.fetch = fixture.fetch;
+  globalThis.__easyhealthTrustedIngressRuntime = ingressRuntime("10.2.3.4");
+  const context = { params: Promise.resolve({ token: generated.token }) };
+  const rawContext = {
+    params: Promise.resolve({ token: generated.token, documentId }),
+  };
+  const request = (
+    suffix = "",
+    cookie?: string,
+    body?: { pin: string },
+  ): NextRequest => {
+    const headers = new Headers(
+      signedIngressRequest("198.51.100.9", "10.2.3.4").headers,
+    );
+    if (cookie) headers.set("Cookie", cookie);
+    if (body) headers.set("Content-Type", "application/json");
+    return new NextRequest(
+      `https://easyhealth.test/api/share/${generated.token}${suffix}`,
+      {
+        headers,
+        method: body ? "POST" : "GET",
+        body: body ? JSON.stringify(body) : undefined,
+      },
+    );
+  };
+  const resources = [
+    { name: "API", read: (cookie?: string) => api.GET(request("", cookie), context) },
+    {
+      name: "JSON export",
+      read: (cookie?: string) => exports.GET(request("/export?format=json", cookie), context),
+    },
+    {
+      name: "raw document",
+      read: (cookie?: string) => raw.GET(request(`/documents/${documentId}`, cookie), rawContext),
+    },
+  ];
+  try {
+    globalThis.__easyhealthTrustedIngressRuntime = undefined;
+    for (const resource of resources) {
+      assert.equal((await resource.read()).status, 503, resource.name);
+    }
+    assert.equal(
+      (await pin.POST(request("/pin", undefined, { pin: "2468" }), context)).status,
+      503,
+    );
+    assert.deepEqual(state.calls, []);
+    globalThis.__easyhealthTrustedIngressRuntime = ingressRuntime("10.2.3.4");
+    for (const [setting, invalidValue] of [
+      ["SHARE_RATE_LIMIT_PEPPER", ""],
+      ["SHARE_PIN_PROOF_PEPPER", ""],
+      ["SHARE_PIN_PROOF_TTL_SECONDS", "59"],
+      ["SHARE_RATE_LIMIT_WINDOW_SECONDS", "301"],
+      ["SHARE_RATE_LIMIT_REQUESTER_FAILURES", "0"],
+      ["SHARE_RATE_LIMIT_TOKEN_FAILURES", "101"],
+    ]) {
+      const previous = process.env[setting];
+      process.env[setting] = invalidValue;
+      state.calls.length = 0;
+      for (const resource of resources) {
+        assert.equal((await resource.read()).status, 503, setting);
+      }
+      assert.equal(state.calls.length, 0, setting);
+      if (previous === undefined) delete process.env[setting];
+      else process.env[setting] = previous;
+    }
+
+    const established = await pin.POST(
+      request("/pin", undefined, { pin: "2468" }),
+      context,
+    );
+    assert.equal(established.status, 200);
+    assert.deepEqual(await established.json(), { ok: true });
+    const setCookie = established.headers.get("set-cookie")!;
+    assert.match(setCookie, /__Host-eh-share-pin=[A-Za-z0-9_-]{43}/);
+    assert.match(setCookie, /;\s*Secure/i);
+    assert.match(setCookie, /;\s*HttpOnly/i);
+    assert.match(setCookie, /;\s*SameSite=Strict/i);
+    assert.match(setCookie, /;\s*Path=\//i);
+    assert.doesNotMatch(setCookie, /;\s*Domain=/i);
+    assert.equal(established.headers.get("Cache-Control"), "no-store, private");
+    assert.equal(state.share.last_accessed_at, null);
+    assert.equal(state.calls.filter((name) => name === "consume_report_share_rate_limit").length, 2);
+    const cookie = setCookie.split(";")[0];
+    const proofValue = cookie.slice(cookie.indexOf("=") + 1);
+    assert.equal(state.proofs.has(proofValue), false);
+    assert.equal(state.proofs.has(proofDigest(proofValue)), true);
+
+    for (const resource of resources) {
+      state.calls.length = 0;
+      state.share.last_accessed_at = null;
+      const response = await resource.read(cookie);
+      assert.equal(response.status, 200, resource.name);
+      assert.equal(response.headers.get("Cache-Control"), "no-store, private");
+      assert.equal(response.headers.get("X-Robots-Tag"), "noindex, nofollow");
+      assert.equal(response.headers.get("Referrer-Policy"), "no-referrer");
+      assert.ok(state.share.last_accessed_at);
+      assert.equal(state.calls.filter((name) => name === "touch_report_share_last_accessed").length, 1);
+      const bytes = await response.text();
+      assert.ok(!bytes.includes(generated.token), resource.name);
+      assert.ok(!bytes.includes(proofValue), resource.name);
+      assert.ok(!bytes.includes(state.share.profile_id), resource.name);
+      assert.ok(!bytes.includes("original.txt"), resource.name);
+    }
+    const structured = await reportRead.resolveReportRead({
+      profileId: state.share.profile_id,
+      reportId: state.share.report_id,
+    });
+    assert.equal(structured.status, "structured");
+    assert.equal(structured.status === "structured" && structured.can_share, true);
+
+    const proofRow = state.proofs.get(proofDigest(proofValue))!;
+    const proofExpiry = proofRow.expiresAt;
+    for (const proofFailure of ["missing", "malformed", "wrong", "expired", "cross-share"]) {
+      proofRow.expiresAt = proofFailure === "expired"
+        ? new Date(Date.now() - 1_000).toISOString()
+        : proofExpiry;
+      proofRow.shareId = proofFailure === "cross-share"
+        ? "88888888-8888-4888-8888-888888888888"
+        : state.share.share_id;
+      const failedCookie = proofFailure === "missing" ? undefined
+        : proofFailure === "malformed" ? "__Host-eh-share-pin=bad"
+          : proofFailure === "wrong" ? `__Host-eh-share-pin=${"x".repeat(43)}` : cookie;
+      for (const resource of resources) {
+        state.calls.length = 0;
+        state.share.last_accessed_at = null;
+        const response = await resource.read(failedCookie);
+        assert.equal(response.status, 401, `${resource.name}: ${proofFailure}`);
+        assert.deepEqual(await response.json(), { error: "PIN required" });
+        if (failedCookie) assert.match(response.headers.get("set-cookie")!, /Max-Age=0/i);
+        assert.ok(!state.calls.includes("read_report_snapshot"));
+        assert.ok(!state.calls.includes("touch_report_share_last_accessed"));
+        assert.equal(state.share.last_accessed_at, null);
+      }
+    }
+    proofRow.shareId = state.share.share_id;
+    proofRow.expiresAt = proofExpiry;
+
+    for (const inactive of ["revoked", "expired"]) {
+      state.share.revoked_at = inactive === "revoked" ? new Date().toISOString() : null;
+      state.share.expires_at = inactive === "expired"
+        ? new Date(Date.now() - 1_000).toISOString() : activeExpiry;
+      for (const resource of resources) {
+        state.calls.length = 0;
+        const response = await resource.read(cookie);
+        assert.equal(response.status, 404, `${resource.name}: ${inactive}`);
+        assert.match(response.headers.get("set-cookie")!, /Max-Age=0/i);
+        assert.ok(!state.calls.includes("read_report_snapshot"));
+        assert.ok(!state.calls.includes("touch_report_share_last_accessed"));
+      }
+    }
+    state.share.revoked_at = null;
+    state.share.expires_at = activeExpiry;
+
+    state.rateLimitAllowed = false;
+    for (const resource of resources) {
+      const response = await resource.read("__Host-eh-share-pin=bad");
+      assert.equal(response.status, 429);
+      assert.match(response.headers.get("set-cookie")!, /Max-Age=0/i);
+    }
+    state.calls.length = 0;
+    assert.equal(
+      (await pin.POST(request("/pin", cookie, { pin: "2468" }), context)).status,
+      429,
+    );
+    assert.ok(!state.calls.includes("create_report_share_pin_proof"));
+    state.rateLimitAllowed = true;
+    state.rateLimitStoreAvailable = false;
+    assert.equal(
+      (await pin.POST(request("/pin", cookie, { pin: "2468" }), context)).status,
+      503,
+    );
+    assert.equal(state.events.at(-1)?.p_result, "unavailable");
+    state.rateLimitStoreAvailable = true;
+    state.failDocumentRead = true;
+    state.calls.length = 0;
+    state.share.last_accessed_at = null;
+    assert.equal((await resources[0].read(cookie)).status, 503);
+    assert.ok(!state.calls.includes("touch_report_share_last_accessed"));
+    assert.equal(state.share.last_accessed_at, null);
+    state.failDocumentRead = false;
+
+    state.sourceStatus = "archived";
+    state.calls.length = 0;
+    assert.equal((await resources[2].read(cookie)).status, 404);
+    assert.ok(!state.calls.includes("original.txt"));
+    assert.ok(!state.calls.includes("touch_report_share_last_accessed"));
+    const historical = await resources[0].read(cookie);
+    assert.equal(historical.status, 200);
+    const historicalPayload = await historical.json();
+    assert.equal(historicalPayload.report.content.validation.status, "limited");
+    assert.ok(historicalPayload.report.content.limitations.some(
+      (limitation: { code: string }) => limitation.code === "SOURCE_UNAVAILABLE",
+    ));
+    state.sourceStatus = "removed";
+    assert.equal((await resources[2].read(cookie)).status, 404);
+    state.sourceStatus = "accepted";
+
+    state.mappingsAvailable = false;
+    assert.equal((await resources[2].read(cookie)).status, 404);
+    state.mappingsAvailable = true;
+    state.share.document_ids = [];
+    assert.equal((await resources[2].read(cookie)).status, 404);
+    state.share.document_ids = [documentId];
+    state.share.allowed_export_formats = [];
+    assert.equal((await resources[1].read(cookie)).status, 404);
+    state.share.allowed_export_formats = ["json"];
+    state.share.download_policy = "none";
+    assert.equal((await resources[1].read(cookie)).status, 404);
+    assert.equal((await resources[2].read(cookie)).status, 404);
+    state.share.download_policy = "documents";
+
+    for (const race of ["revoke", "expire", "source-archive", "document-archive", "tombstone"]) {
+      state.calls.length = 0;
+      state.share.last_accessed_at = null;
+      state.onStorageDownload = () => {
+        if (race === "revoke") state.share.revoked_at = new Date().toISOString();
+        if (race === "expire") state.share.expires_at = new Date(Date.now() - 1_000).toISOString();
+        if (race === "source-archive") state.sourceStatus = "archived";
+        if (race === "document-archive") state.documentAvailable = false;
+        if (race === "tombstone") state.snapshotStatus = "document_unavailable";
+      };
+      const response = await resources[2].read(cookie);
+      assert.equal(response.status, 404, race);
+      assert.ok(!state.calls.includes("touch_report_share_last_accessed"), race);
+      assert.equal(state.share.last_accessed_at, null);
+      state.share.revoked_at = null;
+      state.share.expires_at = activeExpiry;
+      state.sourceStatus = "accepted";
+      state.documentAvailable = true;
+      state.snapshotStatus = "available";
+    }
+    state.onStorageDownload = null;
+    const pending = await authorization.authorizeShareRead({
+      token: generated.token,
+      cookieHeader: cookie,
+      resource: { kind: "export", format: "json" },
+      clientClass: "browser",
+      deferSuccessfulAccess: true,
+    });
+    proofRow.expiresAt = new Date(Date.now() - 1_000).toISOString();
+    state.calls.length = 0;
+    await assert.rejects(pending.complete, authorization.SharePinRequiredError);
+    assert.ok(!state.calls.includes("touch_report_share_last_accessed"));
+    proofRow.expiresAt = proofExpiry;
+
+    state.calls.length = 0;
+    state.events.length = 0;
+    const unknownToken = generateShareToken().token;
+    const unknownResponse = await api.GET(
+      request(),
+      { params: Promise.resolve({ token: unknownToken }) },
+    );
+    assert.equal(unknownResponse.status, 404);
+    assert.equal(state.calls.filter((name) => name === "consume_report_share_rate_limit").length, 1);
+    assert.deepEqual(state.events, []);
+  } finally {
+    globalThis.fetch = originalFetch;
+    globalThis.__easyhealthTrustedIngressRuntime = originalIngressRuntime;
+  }
 }
 
 main().catch((error: unknown) => {

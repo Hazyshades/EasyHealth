@@ -36,7 +36,7 @@ export function WaterBalanceWidget(_props: DashboardWidgetProps) {
           variant="outline"
           className="w-full rounded-xl border-[var(--eh-border)] bg-white"
         >
-          Log water -coming soon
+          Coming soon
         </Button>
       </div>
     </SurfaceCard>

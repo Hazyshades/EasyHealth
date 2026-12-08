@@ -18,6 +18,7 @@ import {
   verifyPublicBoundary,
 } from "@/lib/share-links/public-boundary";
 import {
+  clearSharePinCookie,
   publicShareError,
   publicShareJson,
 } from "@/lib/share-links/route-responses";
@@ -100,7 +101,10 @@ export async function GET(request: NextRequest, context: RouteContext) {
           .download(storagePath);
         if (error || !data) throw new ShareServiceError();
         documentData = data;
-        return true;
+        return await getOwnedDocument(
+          shareLookup.share.profile_id,
+          documentId,
+        ) !== null;
       },
     });
 
@@ -131,7 +135,10 @@ export async function GET(request: NextRequest, context: RouteContext) {
         boundary,
         resourceKind: "document",
       });
-      if (limited) return limited;
+      if (limited) {
+        if (error.clearCookie) clearSharePinCookie(limited);
+        return limited;
+      }
     }
     return publicShareError(error);
   }

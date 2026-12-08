@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { findUnavailableSourceIds } from "@/lib/report-read";
 
 const Uuid = z.string().uuid();
 const HexDigest = z.string().regex(/^[0-9a-f]{64}$/);
@@ -208,4 +209,37 @@ export async function readSharePinProof(
   if (error) throw new ShareRepositoryError();
   if (data === null) return null;
   return PinProofSchema.parse(data);
+}
+
+export async function canReadShareDocumentSources(
+  input: Readonly<{
+    profileId: string;
+    reportId: string;
+    documentId: string;
+  }>,
+): Promise<boolean> {
+  const { data, error } = await createAdminClient()
+    .from("report_evidence_sources")
+    .select("source_id, source_kind, source_row_id, document_id")
+    .eq("report_id", input.reportId)
+    .eq("document_id", input.documentId);
+  if (error) throw new ShareRepositoryError();
+  const mappings = z
+    .array(z.object({
+      source_id: z.string().regex(/^src_[0-9a-f]{32}$/),
+      source_kind: z.enum([
+        "observation",
+        "finding",
+        "clinical_note",
+        "prescription",
+        "referral",
+        "document_summary",
+      ]),
+      source_row_id: Uuid,
+      document_id: z.literal(input.documentId),
+    }))
+    .parse(data);
+  if (mappings.length === 0) return false;
+  const unavailable = await findUnavailableSourceIds(mappings, input.profileId);
+  return unavailable.size === 0;
 }

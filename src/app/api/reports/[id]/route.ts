@@ -2,13 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionProfileId } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveReportRead } from "@/lib/report-read";
+import { noStoreJson } from "@/lib/documents/access";
 
 type RouteParams = { params: Promise<{ id: string }> };
 
 export async function GET(_req: NextRequest, { params }: RouteParams) {
   const profileId = await getSessionProfileId();
   if (!profileId) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return noStoreJson({ error: "Unauthorized" }, { status: 401 });
   }
 
   const { id } = await params;
@@ -19,7 +20,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams) {
       mode: "owner",
     });
     if (result.status === "unavailable") {
-      return NextResponse.json(
+      return noStoreJson(
         {
           error:
             result.reason === "not_found"
@@ -29,20 +30,30 @@ export async function GET(_req: NextRequest, { params }: RouteParams) {
         { status: result.reason === "not_found" ? 404 : 410 },
       );
     }
-    return NextResponse.json({
+    let shareableDocuments: { id: string; label: string }[] = [];
+    if (result.status === "structured" && result.can_share) {
+      const { data, error } = await createAdminClient()
+        .from("documents")
+        .select("id, original_filename")
+        .eq("profile_id", profileId)
+        .eq("lifecycle_state", "active")
+        .eq("upload_state", "complete")
+        .in("id", result.report.content.source_document_ids);
+      if (error) throw error;
+      shareableDocuments = (data ?? []).map((document) => ({
+        id: document.id,
+        label: document.original_filename,
+      }));
+    }
+    return noStoreJson({
       status: result.status,
       can_share: result.can_share,
       can_export: result.can_export,
+      shareable_documents: shareableDocuments,
       report: result.report,
     });
-  } catch (error) {
-    return NextResponse.json(
-      {
-        error: "Report unavailable",
-        message: error instanceof Error ? error.message : "Read failed",
-      },
-      { status: 500 },
-    );
+  } catch {
+    return noStoreJson({ error: "Report unavailable" }, { status: 500 });
   }
 }
 export async function DELETE(_req: NextRequest, { params }: RouteParams) {

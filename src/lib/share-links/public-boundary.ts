@@ -7,6 +7,7 @@ import {
 } from "./authorization";
 import { requireTrustedIngress } from "./trusted-ingress";
 import {
+  assertShareRateLimitConfiguration,
   classifyShareUserAgent,
   consumeShareFailureRateLimits,
   shareTokenDigestKey,
@@ -17,6 +18,7 @@ import {
   publicShareJson,
   publicShareRateLimited,
 } from "./route-responses";
+import { assertSharePinConfiguration } from "./pin";
 
 export type PublicBoundaryContext = Readonly<{
   clientAddress: string;
@@ -29,6 +31,12 @@ export function verifyPublicBoundary(
 ): PublicBoundaryContext | NextResponse {
   const ingress = requireTrustedIngress(request);
   if (!ingress.ok) {
+    return publicShareJson({ error: "Share service unavailable" }, 503);
+  }
+  try {
+    assertShareRateLimitConfiguration();
+    assertSharePinConfiguration();
+  } catch {
     return publicShareJson({ error: "Share service unavailable" }, 503);
   }
   const userAgent = request.headers.get("user-agent");
@@ -81,7 +89,7 @@ export async function consumeSelectedShareFailureRateLimit(
     await recordShareOutcome(
       input.lookup.share,
       input.resourceKind,
-      "rate_limited",
+      limited.status === 429 ? "rate_limited" : "unavailable",
       input.boundary.clientClass,
     );
   } catch {

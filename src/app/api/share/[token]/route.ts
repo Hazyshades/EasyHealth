@@ -15,6 +15,7 @@ import {
 } from "@/lib/share-links/public-boundary";
 import { getPublicShareExportActions } from "@/lib/share-links/public-export-actions";
 import {
+  clearSharePinCookie,
   publicShareError,
   publicShareJson,
 } from "@/lib/share-links/route-responses";
@@ -65,6 +66,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
       cookieHeader: request.headers.get("cookie"),
       resource: { kind: "report" },
       clientClass: boundary.clientClass,
+      deferSuccessfulAccess: true,
     });
     const report = result.reportRead.report;
     const documents: Array<{ id: string; filename: string }> =
@@ -89,6 +91,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
               document !== null,
           )
         : [];
+    await result.complete();
     return publicShareJson({
       status: "structured",
       report: {
@@ -117,7 +120,10 @@ export async function GET(request: NextRequest, context: RouteContext) {
         boundary,
         resourceKind: "report",
       });
-      if (limited) return limited;
+      if (limited) {
+        if (error.clearCookie) clearSharePinCookie(limited);
+        return limited;
+      }
     }
     return publicShareError(error);
   }

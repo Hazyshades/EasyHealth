@@ -21,6 +21,7 @@ import {
 } from "@/lib/report-export";
 import { applyPublicShareExportResponsePolicy } from "@/lib/share-links/public-export-actions";
 import {
+  clearSharePinCookie,
   publicShareError,
   publicShareJson,
 } from "@/lib/share-links/route-responses";
@@ -158,7 +159,10 @@ export async function handlePublicShareExport(
         boundary,
         resourceKind: "export",
       });
-      if (limited) return limited;
+      if (limited) {
+        if (error.clearCookie) clearSharePinCookie(limited);
+        return limited;
+      }
     }
     return dependencies.publicShareError(error);
   }

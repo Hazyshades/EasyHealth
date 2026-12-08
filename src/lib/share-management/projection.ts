@@ -73,6 +73,20 @@ const SHARE_ACCESS_RESULT_SET: Record<ShareAccessResult, true> = {
   rate_limited: true,
 };
 
+const SHARE_RESOURCE_KINDS: Record<string, true> = {
+  page: true,
+  report: true,
+  export: true,
+  document: true,
+  pin: true,
+};
+const SHARE_CLIENT_CLASSES: Record<string, true> = {
+  browser: true,
+  automation: true,
+  other: true,
+  unknown: true,
+};
+
 function asSafeLabel(value: string, fallback: string): string {
   const normalized = value.replace(/[\u0000-\u001f\u007f]/g, " ").trim();
   return normalized.length > 0 ? normalized.slice(0, 160) : fallback;
@@ -118,7 +132,9 @@ function projectEvent(
   event: ShareAccessEventSource,
   nowMs: number,
 ): ShareAccessEvent | null {
-  if (Date.parse(event.retention_expires_at) <= nowMs) return null;
+  const retentionMs = Date.parse(event.retention_expires_at);
+  if (!Number.isFinite(retentionMs) || retentionMs <= nowMs) return null;
+  if (!Number.isFinite(Date.parse(event.occurred_at))) return null;
 
   // EH-151 records invalid PIN submissions separately; the owner projection
   // exposes only the approved aggregate outcome vocabulary.
@@ -128,8 +144,12 @@ function projectEvent(
   return {
     occurred_at: event.occurred_at,
     result: result as ShareAccessResult,
-    resource_kind: asSafeLabel(event.resource_kind, "resource"),
-    client_class: asSafeLabel(event.client_class, "unknown"),
+    resource_kind: Object.hasOwn(SHARE_RESOURCE_KINDS, event.resource_kind)
+      ? event.resource_kind
+      : "resource",
+    client_class: Object.hasOwn(SHARE_CLIENT_CLASSES, event.client_class)
+      ? event.client_class
+      : "unknown",
   };
 }
 

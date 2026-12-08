@@ -14,10 +14,12 @@ import {
 } from "@/lib/share-links/pin";
 import {
   consumeFailureRateLimit,
+  consumeSelectedShareFailureRateLimit,
   recordAndConsumeSelectedShareFailure,
   verifyPublicBoundary,
 } from "@/lib/share-links/public-boundary";
 import {
+  clearSharePinCookie,
   publicShareError,
   publicShareJson,
 } from "@/lib/share-links/route-responses";
@@ -52,7 +54,8 @@ export async function POST(request: NextRequest, context: RouteContext) {
     let lookup: Awaited<ReturnType<typeof loadShareByToken>>;
     try {
       lookup = await loadShareByToken(token);
-    } catch {
+    } catch (error) {
+      if (error instanceof ShareServiceError) return publicShareError(error);
       const limited = await consumeFailureRateLimit({
         tokenKey: null,
         boundary,
@@ -83,6 +86,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
   try {
     lookup = await loadShareByToken(token);
   } catch (error) {
+    if (error instanceof ShareServiceError) return publicShareError(error);
     const limited = await consumeFailureRateLimit({
       tokenKey: null,
       boundary,
@@ -113,8 +117,13 @@ export async function POST(request: NextRequest, context: RouteContext) {
       resourceKind: "pin",
       result: lookup.share.revoked_at !== null ? "revoked" : "expired",
     });
-    if (limited) return limited;
-    return publicShareJson({ error: "Share unavailable" }, 404);
+    if (limited) {
+      clearSharePinCookie(limited);
+      return limited;
+    }
+    const response = publicShareJson({ error: "Share unavailable" }, 404);
+    clearSharePinCookie(response);
+    return response;
   }
 
   const contentLength = Number(request.headers.get("content-length") ?? "0");
@@ -152,6 +161,15 @@ export async function POST(request: NextRequest, context: RouteContext) {
     if (limited) return limited;
     return invalidPinRequest();
   }
+  const limited = await consumeSelectedShareFailureRateLimit({
+    lookup,
+    boundary,
+    resourceKind: "pin",
+  });
+  if (limited) {
+    clearSharePinCookie(limited);
+    return limited;
+  }
 
   let validPin = false;
   try {
@@ -164,14 +182,19 @@ export async function POST(request: NextRequest, context: RouteContext) {
     return publicShareError(new ShareServiceError());
   }
   if (!validPin) {
-    const limited = await recordAndConsumeSelectedShareFailure({
-      lookup,
-      boundary,
-      resourceKind: "pin",
-      result: "pin_invalid",
-    });
-    if (limited) return limited;
-    return publicShareJson({ error: "PIN required" }, 401);
+    try {
+      await recordShareOutcome(
+        lookup.share,
+        "pin",
+        "pin_invalid",
+        boundary.clientClass,
+      );
+    } catch {
+      return publicShareError(new ShareServiceError());
+    }
+    const response = publicShareJson({ error: "PIN required" }, 401);
+    clearSharePinCookie(response);
+    return response;
   }
 
   try {

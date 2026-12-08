@@ -6,6 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ReportBody, type ReportContent } from "@/components/report-body";
 import { ReportExportActions } from "@/components/report-export-actions";
+import {
+  ReportShareCreate,
+  type ShareableDocument,
+} from "@/components/share-management/report-share-create";
 import { attachmentFilename } from "@/lib/report-export/download-filename";
 import type { ReportExportFormat } from "@/lib/report-export/types";
 import {
@@ -29,6 +33,7 @@ type ReportReadPayload = {
   status: "legacy" | "structured";
   can_share: boolean;
   can_export: boolean;
+  shareable_documents: ShareableDocument[];
   report: ReportDetail;
 };
 
@@ -51,6 +56,10 @@ export default function ReportDetailPage() {
   const id = params.id as string;
   const [report, setReport] = useState<ReportDetail | null>(null);
   const [canExport, setCanExport] = useState(false);
+  const [canShare, setCanShare] = useState(false);
+  const [shareableDocuments, setShareableDocuments] = useState<
+    ShareableDocument[]
+  >([]);
   const [readStatus, setReadStatus] = useState<"legacy" | "structured" | null>(
     null,
   );
@@ -58,20 +67,34 @@ export default function ReportDetailPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch(`/api/reports/${id}`)
+    const controller = new AbortController();
+    setLoading(true);
+    setError(null);
+    fetch(`/api/reports/${id}`, {
+      signal: controller.signal,
+      cache: "no-store",
+    })
       .then(async (response) => {
         if (!response.ok) throw new Error("Report unavailable");
         return (await response.json()) as ReportReadPayload;
       })
       .then((data) => {
+        if (controller.signal.aborted) return;
         setReadStatus(data.status);
         setReport(data.report);
         setCanExport(data.status === "structured" && data.can_export);
+        setCanShare(data.status === "structured" && data.can_share);
+        setShareableDocuments(data.shareable_documents);
       })
-      .catch((e) =>
-        setError(e instanceof Error ? e.message : "Failed to load report"),
-      )
-      .finally(() => setLoading(false));
+      .catch((e) => {
+        if (!controller.signal.aborted) {
+          setError(e instanceof Error ? e.message : "Failed to load report");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
   }, [id]);
 
   const handleExport = useCallback(
@@ -159,6 +182,14 @@ export default function ReportDetailPage() {
         <ReportExportActions
           formats={OWNER_EXPORT_FORMATS}
           onExport={handleExport}
+        />
+      ) : null}
+
+      {canShare ? (
+        <ReportShareCreate
+          key={id}
+          reportId={id}
+          documents={shareableDocuments}
         />
       ) : null}
 

@@ -4,6 +4,7 @@ import {
   type ShareTokenDigest,
 } from "./tokens";
 import {
+  canReadShareDocumentSources,
   readReportShareByDigest,
   readSharePinProof,
   touchReportShareLastAccessed,
@@ -90,8 +91,69 @@ async function completeAuthorizedShareRead(
   lookup: ShareLookup,
   resource: ShareResource,
   clientClass: ShareClientClass,
+  cookieHeader: string | null,
   now: Date,
 ): Promise<void> {
+  let currentShare: ShareRow | null;
+  try {
+    currentShare = await readReportShareByDigest(lookup.token.tokenDigest);
+  } catch {
+    throw new ShareServiceError();
+  }
+  if (
+    !currentShare ||
+    currentShare.share_id !== lookup.share.share_id ||
+    currentShare.token_key_version !== lookup.token.tokenKeyVersion ||
+    !isActive(currentShare, now)
+  ) {
+    await recordShareOutcome(
+      lookup.share,
+      resource.kind,
+      currentShare?.revoked_at ? "revoked" : "expired",
+      clientClass,
+    );
+    throw new ShareUnavailableError(cookieHeader !== null);
+  }
+  try {
+    if (!await requireSharePinProof(
+      { share: currentShare, token: lookup.token },
+      cookieHeader,
+      now,
+    )) {
+      await recordShareOutcome(
+        currentShare, resource.kind, "pin_required", clientClass,
+      );
+      throw new SharePinRequiredError(cookieHeader !== null);
+    }
+  } catch (error) {
+    if (error instanceof SharePinRequiredError) throw error;
+    throw new ShareServiceError();
+  }
+  let reportRead: ReportReadResult;
+  try {
+    reportRead = await resolveReportRead({
+      profileId: currentShare.profile_id,
+      reportId: currentShare.report_id,
+      mode: resource.kind === "export" ? "export" : "share",
+    });
+    if (resource.kind === "document" && !await canReadShareDocumentSources({
+      profileId: currentShare.profile_id,
+      reportId: currentShare.report_id,
+      documentId: resource.documentId,
+    })) {
+      await recordShareOutcome(currentShare, "document", "denied", clientClass);
+      throw new ShareUnavailableError();
+    }
+  } catch (error) {
+    if (error instanceof ShareUnavailableError) throw error;
+    throw new ShareServiceError();
+  }
+  if (reportRead.status !== "structured") {
+    await recordShareOutcome(
+      currentShare, resource.kind, "unavailable", clientClass,
+    );
+    throw new ShareUnavailableError();
+  }
   try {
     await touchReportShareLastAccessed(lookup.share.share_id, now);
     await recordShareOutcome(
@@ -160,6 +222,7 @@ export async function requireSharePinProof(
   if (!proofRow) return false;
   const currentShare = await readReportShareByDigest(lookup.token.tokenDigest);
   return (
+    proofRow.share_id === lookup.share.share_id &&
     currentShare !== null &&
     currentShare.share_id === lookup.share.share_id &&
     currentShare.token_key_version === lookup.token.tokenKeyVersion &&
@@ -277,6 +340,27 @@ export async function authorizeShareRead(
     );
     throw new ShareUnavailableError();
   }
+  if (input.resource.kind === "document") {
+    let available: boolean;
+    try {
+      available = await canReadShareDocumentSources({
+        profileId: lookup.share.profile_id,
+        reportId: lookup.share.report_id,
+        documentId: input.resource.documentId,
+      });
+    } catch {
+      await recordShareOutcome(
+        lookup.share, "document", "unavailable", input.clientClass,
+      );
+      throw new ShareServiceError();
+    }
+    if (!available) {
+      await recordShareOutcome(
+        lookup.share, "document", "denied", input.clientClass,
+      );
+      throw new ShareUnavailableError();
+    }
+  }
 
   if (input.beforeAllowedBytes) {
     let allowed = false;
@@ -308,7 +392,8 @@ export async function authorizeShareRead(
       lookup,
       input.resource,
       input.clientClass,
-      now,
+      input.cookieHeader,
+      input.now ?? new Date(),
     );
     return completion;
   };

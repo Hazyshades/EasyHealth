@@ -232,6 +232,20 @@ export default function SettingsPage() {
       <SurfaceCard className="space-y-4 p-5">
         <div>
           <p className="text-sm font-semibold text-[var(--eh-text-primary)]">
+            Shared reports
+          </p>
+          <p className="mt-1 text-sm text-[var(--eh-text-secondary)]">
+            Review active, expired, and revoked report links and manage access.
+          </p>
+        </div>
+        <Button asChild variant="outline" className="min-h-11">
+          <Link href="/app/settings/shared-reports">Manage Shared reports</Link>
+        </Button>
+      </SurfaceCard>
+
+      <SurfaceCard className="space-y-4 p-5">
+        <div>
+          <p className="text-sm font-semibold text-[var(--eh-text-primary)]">
             AI Settings
           </p>
           <p className="mt-1 text-sm text-[var(--eh-text-secondary)]">

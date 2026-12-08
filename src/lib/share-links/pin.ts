@@ -135,3 +135,8 @@ export function pinProofTtlSeconds(): number {
   }
   return value;
 }
+
+export function assertSharePinConfiguration(): void {
+  proofPepper();
+  pinProofTtlSeconds();
+}

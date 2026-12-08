@@ -18,7 +18,7 @@ type RouteContext = { params: Promise<{ id: string }> };
 
 const replacementRequestSchema = z.object({
   idempotency_key: z.string(),
-});
+}).strict();
 
 function replacementError(error: unknown) {
   if (error instanceof ShareManagementError) {
@@ -50,7 +50,8 @@ export async function POST(request: Request, context: RouteContext) {
     return noStoreJson({ error: "Unauthorized" }, { status: 401 });
 
   const { id } = await context.params;
-  if (!id) return noStoreJson({ error: "Share not found" }, { status: 404 });
+  if (!z.string().uuid().safeParse(id).success)
+    return noStoreJson({ error: "Share not found" }, { status: 404 });
 
   const body = await request.json().catch(() => null);
   const parsedBody = replacementRequestSchema.safeParse(body);
@@ -82,6 +83,7 @@ export async function POST(request: Request, context: RouteContext) {
     }
 
     const token = generateShareToken();
+    const link = new URL(`/share/${token.token}`, env.URL).toString();
     const replacement = await replaceOwnedShare({
       profileId,
       predecessorShareId: id,
@@ -110,7 +112,7 @@ export async function POST(request: Request, context: RouteContext) {
       status: "replaced",
       operation_id: replacement.operation_id,
       share_id: replacement.successor_share_id,
-      link: new URL(`/share/${token.token}`, env.URL).toString(),
+      link,
       replayed: false,
     });
   } catch (error) {

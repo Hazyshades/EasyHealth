@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import { getSessionProfileId } from "@/lib/auth/session";
 import { noStoreJson } from "@/lib/documents/access";
 import {
@@ -28,7 +30,8 @@ export async function POST(_request: Request, context: RouteContext) {
     return noStoreJson({ error: "Unauthorized" }, { status: 401 });
 
   const { id } = await context.params;
-  if (!id) return noStoreJson({ error: "Share not found" }, { status: 404 });
+  if (!z.string().uuid().safeParse(id).success)
+    return noStoreJson({ error: "Share not found" }, { status: 404 });
 
   try {
     await revokeOwnedShare(profileId, id);
