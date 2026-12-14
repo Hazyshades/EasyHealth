@@ -97,7 +97,29 @@ This checklist covers the authenticated owner's share-management surface: status
 - `openspec validate eh-152-share-access-management --type change --strict --json` passed.
 - `pnpm test:eh151-db` passed after local migrations 086 and 087 were applied; the current run completed 44 pgTAP assertions.
 - The authenticated browser run opened **Settings → Shared reports**, created a PIN-protected share, copied the one-time plaintext link, replaced a share with idempotency replay, revoked the successor, and verified Active/Revoked projection. Public recipient checks remain blocked at trusted ingress.
-- Recheck: EH-154 remains `Planned`; its OpenSpec tasks and release checklist contain no completed evidence or privacy handoff for EH-152.
+- The earlier EH-154 recheck predates the 2026-10-08 VM owner-control and
+  log/header evidence. The privacy release gate remains blocked.
+
+## Current working-tree verification: 2026-12-14
+
+- `pnpm test:eh152`: passed projection and token fixtures, including minimized
+  events, profile isolation, denied/PIN-only attempts, and reverse-ordered
+  successful-access history.
+- `pnpm test:eh151`: passed scoped-share route and public-export fixtures.
+- `pnpm exec tsc --noEmit --pretty false`: passed after the current code edits.
+- `pnpm test:eh154-adapters`: 20 scenarios passed; 17 remain blocked by
+  reviewed-deployment, database, worker, or privacy evidence.
+- The database regression was not rerun. No isolated local database is
+  available, and the repository environment targets the hosted project. No
+  production database writes or migrations were run.
+- The authenticated management UI was not rerun against the current working
+  tree. The 2026-10-08 VM results below remain historical evidence. Clipboard
+  denial, concurrent replacement, and the UI-triggered revoke followed by a
+  recipient request remain unverified in an isolated current environment.
+- EH-154 already records the owner-control smoke, response headers, log
+  rotation, and post-rotation scan in
+  [its release checklist](../eh-154/checklist.md). Its reviewed-build and
+  privacy gates remain blocked.
 
 ## Out of scope or not manually testable yet
 

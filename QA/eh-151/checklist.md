@@ -8,10 +8,9 @@
 ## What this checklist covers
 
 This checklist covers the recipient-facing public report page, optional PIN
-proof flow, generic unavailable states, and raw-document download boundary for
-scoped, expiring report links. Owner share creation, revoke, replacement, and
-access-history controls are API or EH-152 surfaces, not a management screen
-implemented by EH-151.
+proof flow, generic unavailable states, raw-document download boundary, and
+owner creation control on a validated report detail page. Share listing,
+revoke, replacement, and access-history controls remain EH-152 surfaces.
 
 ## Before you start
 
@@ -134,6 +133,35 @@ storage signed URL.
 **Result:** `PASS for deployed synthetic scope — 2026-10-08 live matrix`
 **Notes / evidence link:** The valid documents-policy share listed only `EH-286 synthetic document.pdf`; its document endpoint returned HTTP 200 `application/pdf`. The unselected owner document, the other profile's owner document, the revoked share's document, and the deleted-source document all returned the same generic HTTP 404 JSON response with `Cache-Control: no-store, private`. The other profile's report became unavailable immediately after its source-deletion request. This covers allow, unselected, cross-profile, revocation, and tombstone denial paths for the deployed fixture.
 
+### EH151-UI-06: Create a scoped share from the owner report
+
+**Precondition:** Sign in to a dedicated owner test account with one validated
+EH-148 report and at least one active, completed source document. Use
+synthetic or de-identified content only.
+
+1. Open the validated report detail page.
+2. Confirm share creation is available to the owner and is absent from a
+   recipient-facing share page.
+3. Create a view-only share with a future expiry and no PIN.
+4. Confirm the new plaintext link appears once; dismiss it, reload the report,
+   and confirm the token is not shown again.
+5. Repeat with the document-download policy, selecting one source document.
+6. Confirm the document policy cannot be submitted with no selected document.
+7. For a PIN-protected share, confirm the PIN is entered in the form body and
+   never placed in the generated URL or visible error.
+8. Deny clipboard permission and verify the link remains selectable through
+   the manual-copy fallback.
+
+**Expected result:** Only a validated owner report can create a share. The
+default is view-only; explicit formats, expiry, optional PIN, and document
+scope are persisted by the owner endpoint. Plaintext is exposed once and is
+cleared on dismissal or navigation. Invalid document scope is rejected.
+
+**Result:** `Not executed`
+**Notes / evidence link:** No isolated authenticated runtime was available.
+The current automated route checks do not exercise owner-link creation or
+clipboard fallback.
+
 ## Developer evidence required
 
 - [x] `pnpm test:eh151` passed on 2026-09-28, covering token entropy, key rotation, PIN verifier, proof digest, requester-only unknown-token rate limiting, trusted-ingress attestation, direct-origin rejection, response policy, and export-action seam fixtures.
@@ -144,10 +172,26 @@ storage signed URL.
 - [x] `pnpm build` passed with the supplied `.env`: the EH-151 routes compiled and all 58 static pages generated.
 - [x] Browser smoke with the supplied environment loaded `/`; a direct `/share/not-a-real-token` request was rejected at the middleware boundary with HTTP `503` and the generic `Share service unavailable` response.
 
+## Current working-tree verification: 2026-12-14
+
+- `pnpm test:eh151`: passed the scoped-share route and public-export fixtures.
+- `pnpm exec tsc --noEmit --pretty false`: passed after the current code edits.
+- `pnpm test:eh154-adapters`: 20 scenarios passed; 17 remain blocked by
+  reviewed-deployment, database, worker, or privacy evidence.
+- The database regression was not rerun. No isolated local database is
+  available, and the repository environment targets the hosted project. No
+  production database writes or migrations were run.
+- The new owner report-detail creation UI was not manually exercised. The
+  historical VM results below predate these working-tree edits and do not
+  verify the current UI.
+- Trusted-ingress platform review and full worker/cleanup/release-gate evidence
+  remain external handoffs.
+
 ## Out of scope or not manually testable yet
 
-- EH-152 owner listing, revoke controls, and access-history UI are out of
-  scope. EH-151 exposes the repository seam only.
+- EH-152 listing, revoke, replacement, and access-history controls remain
+  outside this checklist. EH-151 now includes report-detail share creation,
+  covered by UI-06 above.
 - EH-153 serializer fixtures remain out of scope for this checklist. The public
   share export route and export-actions UI are now wired and are covered by
   `QA/eh-153/checklist.md`; valid recipient download remains blocked on reviewed

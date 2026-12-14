@@ -61,8 +61,12 @@ export async function POST(request: NextRequest, context: RouteContext) {
     return invalidRequest();
   }
   if (
-    parsed.data.download_policy === "none" &&
-    parsed.data.allowed_export_formats.length > 0
+    (parsed.data.download_policy === "none" &&
+      parsed.data.allowed_export_formats.length > 0) ||
+    (parsed.data.download_policy === "documents" &&
+      parsed.data.document_ids.length === 0) ||
+    (parsed.data.download_policy !== "documents" &&
+      parsed.data.document_ids.length > 0)
   ) {
     return invalidRequest();
   }

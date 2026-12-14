@@ -216,7 +216,7 @@ async function verifyPublicResourceBoundaries(): Promise<void> {
       (await pin.POST(request("/pin", undefined, { pin: "2468" }), context)).status,
       503,
     );
-    assert.deepEqual(state.calls, []);
+    assert.equal(state.calls.length, 0);
     globalThis.__easyhealthTrustedIngressRuntime = ingressRuntime("10.2.3.4");
     for (const [setting, invalidValue] of [
       ["SHARE_RATE_LIMIT_PEPPER", ""],
@@ -280,6 +280,15 @@ async function verifyPublicResourceBoundaries(): Promise<void> {
     });
     assert.equal(structured.status, "structured");
     assert.equal(structured.status === "structured" && structured.can_share, true);
+    const recipientReport = await reportRead.resolveReportRead({
+      profileId: state.share.profile_id,
+      reportId: state.share.report_id,
+      mode: "share",
+    });
+    assert.equal(
+      recipientReport.status === "structured" && recipientReport.can_share,
+      false,
+    );
 
     const proofRow = state.proofs.get(proofDigest(proofValue))!;
     const proofExpiry = proofRow.expiresAt;

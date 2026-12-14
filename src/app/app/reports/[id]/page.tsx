@@ -70,6 +70,11 @@ export default function ReportDetailPage() {
     const controller = new AbortController();
     setLoading(true);
     setError(null);
+    setReport(null);
+    setReadStatus(null);
+    setCanExport(false);
+    setCanShare(false);
+    setShareableDocuments([]);
     fetch(`/api/reports/${id}`, {
       signal: controller.signal,
       cache: "no-store",

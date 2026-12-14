@@ -208,15 +208,30 @@ const untouchedLinks = structuredClone(links);
 const untouchedEvents = structuredClone(events);
 const noSuccessfulAccess = projectOwnerShares(
   OWNER_ID,
-  [{ ...links[0]!, last_accessed_at: null }],
+  [{ ...links[0]!, last_accessed_at: "2026-09-27T11:50:00.000Z" }],
   [
     { ...events[0]!, result: "denied" },
     { ...events[0]!, result: "pin_invalid", resource_kind: "pin" },
   ],
   NOW,
 );
-assert.equal(noSuccessfulAccess[0]!.last_accessed_at, null);
-projectOwnerShares(OWNER_ID, links, [...events].reverse(), NOW);
+assert.equal(
+  noSuccessfulAccess[0]!.last_accessed_at,
+  "2026-09-27T11:50:00.000Z",
+  "denied and PIN-only events do not advance last access",
+);
+const reverseOrderedShares = projectOwnerShares(
+  OWNER_ID,
+  links,
+  [...events].reverse(),
+  NOW,
+);
+assert.equal(
+  reverseOrderedShares.find((share) => share.id === "active-share")!
+    .last_accessed_at,
+  "2026-09-27T11:59:00.000Z",
+  "owner projection preserves EH-151's greatest successful access timestamp",
+);
 assert.deepEqual(links, untouchedLinks, "management must not write access timestamps");
 assert.deepEqual(events, untouchedEvents, "management must not mutate source events");
 assert.equal(projectOwnerShares(OWNER_ID, [
