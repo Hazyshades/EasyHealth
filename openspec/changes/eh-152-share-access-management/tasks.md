@@ -21,5 +21,5 @@ Domain: **reports / auth-shell**
 ## 3. Verification and handoff
 
 - [ ] 3.1 Add synthetic owner/profile fixtures for mixed statuses, cross-profile IDs, revoke races, reverse-order successful accesses, PIN-only/denied attempts that must not update last access, clipboard failure, and minimized events.
-- [x] 3.2 Verify management UI and API behavior with the EH-152 QA checklist.
+- [ ] 3.2 Verify management UI and API behavior with the EH-152 QA checklist.
 - [x] 3.3 Provide access-log/header evidence to EH-154 without changing public token verification.

@@ -147,15 +147,18 @@ synthetic or de-identified content only.
    and confirm the token is not shown again.
 5. Repeat with the document-download policy, selecting one source document.
 6. Confirm the document policy cannot be submitted with no selected document.
-7. For a PIN-protected share, confirm the PIN is entered in the form body and
-   never placed in the generated URL or visible error.
+7. Create a PIN-protected share. Confirm the generated link does not display
+   the PIN. Open it as a recipient, submit a wrong PIN, then submit the correct
+   PIN.
 8. Deny clipboard permission and verify the link remains selectable through
    the manual-copy fallback.
 
-**Expected result:** Only a validated owner report can create a share. The
-default is view-only; explicit formats, expiry, optional PIN, and document
-scope are persisted by the owner endpoint. Plaintext is exposed once and is
-cleared on dismissal or navigation. Invalid document scope is rejected.
+**Expected result:** Only a validated owner report shows the creation control.
+The UI defaults to view-only, exposes expiry, format, optional PIN, and
+document-scope controls, and blocks an empty document selection when document
+downloads are enabled. The plaintext link appears once and clears on dismissal
+or navigation. The recipient sees a PIN prompt; a wrong PIN does not expose
+the report.
 
 **Result:** `Not executed`
 **Notes / evidence link:** No isolated authenticated runtime was available.
@@ -163,6 +166,8 @@ The current automated route checks do not exercise owner-link creation or
 clipboard fallback.
 
 ## Developer evidence required
+
+- [ ] In an isolated synthetic environment, verify the owner creation request sends PIN material only in the JSON body, rejects document-download policy with an empty document scope, persists the selected scope and policy, and stores no plaintext token or PIN. The UI checklist does not prove these database/API properties.
 
 - [x] `pnpm test:eh151` passed on 2026-09-28, covering token entropy, key rotation, PIN verifier, proof digest, requester-only unknown-token rate limiting, trusted-ingress attestation, direct-origin rejection, response policy, and export-action seam fixtures.
 - [x] `pnpm test:eh151-db` passed via the explicit local database URL on the fresh merged schema at temporary port `45432`; 37 pgTAP assertions covered migration objects, service-role DML revocation, validated report scope, atomic child-row creation, monotonic last access, event cleanup, and atomic rate-limit windows. The default `--local` wrapper path can exit 1 after a complete PASS when PostHog shutdown times out; this is logged as `pc_0dc48af12c38`.
