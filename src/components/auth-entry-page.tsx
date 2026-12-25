@@ -8,6 +8,8 @@ import { getAuthCallbackErrorMessage } from "@/lib/auth/callback-redirect";
 import { Input } from "@/components/ui/input";
 import styles from "./auth-entry-page.module.css";
 
+const isGoogleSignInEnabled = false;
+
 function AuthEntryContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -106,7 +108,7 @@ function AuthEntryContent() {
               Sign in
             </h2>
             <p className={styles.cardCopy}>
-              Use Google or an email magic link to open your record.
+              Use an email magic link to open your record.
             </p>
 
             {!authUserId ? (
@@ -147,7 +149,7 @@ function AuthEntryContent() {
                       alert(e instanceof Error ? e.message : "Sign-in failed");
                     }
                   }}
-                  disabled={loading}
+                  disabled={!isGoogleSignInEnabled || loading}
                 >
                   {loading ? "Loading…" : "Sign in with Google"}
                 </button>
