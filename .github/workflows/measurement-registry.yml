@@ -172,6 +172,8 @@ jobs:
         run: pnpm test:eh123
       - name: Verify app navigation hot path contracts
         run: pnpm test:app-navigation-hot-path
+      - name: Verify EH-170 navigation and doctor workspace lifecycle
+        run: pnpm test:eh170
       - name: Verify user onboarding platform tour
         run: pnpm test:user-onboarding-platform-tour
       - name: Verify batch verification contracts
@@ -406,6 +408,8 @@ jobs:
         run: pnpm test:eh159-db
       - name: Run EH-161 assistant deletion database contract
         run: pnpm test:eh161-db
+      - name: Run EH-170 doctor workspace database contract
+        run: pnpm test:eh170-db
       - name: Stop local Supabase services
         if: always()
         run: supabase stop --no-backup
