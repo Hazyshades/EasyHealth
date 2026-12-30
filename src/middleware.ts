@@ -1,11 +1,12 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { shouldRefreshAuthCookies } from "@/lib/auth/session-cookie";
+import { isDemoRoute } from "@/lib/demo";
 import { applyPublicShareResponsePolicy } from "@/lib/share-links/public-response-policy";
 import { requireTrustedIngress } from "@/lib/share-links/trusted-ingress";
 
 export async function middleware(request: NextRequest) {
-  if (request.nextUrl.pathname === "/demo" || request.nextUrl.pathname === "/demo/") {
+  if (isDemoRoute(request.nextUrl.pathname)) {
     const response = process.env.INTERACTIVE_DEMO_ENABLED === "true"
       ? NextResponse.next()
       : new NextResponse(null, { status: 404 });

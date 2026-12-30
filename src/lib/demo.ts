@@ -8,16 +8,24 @@ export function approvedPreview({ pathway }: DemoData) {
   return pathway?.approved === true ? pathway : null;
 }
 
-export function demoView(data: DemoData, query: Pick<URLSearchParams, "get" | "size">) {
+export function isDemoRoute(pathname: string | null) {
+  return pathname === "/demo" || pathname === "/demo/";
+}
+
+export function demoView(data: DemoData, query: Pick<URLSearchParams, "get" | "keys">) {
   const results = { view: "results" } as const;
-  if (query.size === 1) {
+  let count = 0;
+  for (const key of query.keys()) {
+    if (!key || ++count > 2) return results;
+  }
+  if (count === 1) {
     if (query.get("view") === "profile") return { view: "profile" } as const;
     const source = data.rows.find(row => row.id === query.get("source"));
     if (source) return { view: "source", source } as const;
   }
   const row = query.get("row");
   const compare = query.get("compare");
-  if (query.size !== (compare === null ? 1 : 2)) return results;
+  if (count !== (compare === null ? 1 : 2)) return results;
   const series = data.history.find(item => item.points.some(point => point.id === row));
   if (!row || !series) return results;
   if (compare !== null && (compare === row || !series.points.some(p => p.id === compare))) return results;

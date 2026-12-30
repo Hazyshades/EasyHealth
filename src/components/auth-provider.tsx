@@ -14,6 +14,7 @@ import type { User } from "@supabase/supabase-js";
 import { z } from "zod";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { resolveProfileIdentity } from "@/lib/display-name";
+import { isDemoRoute } from "@/lib/demo";
 
 const OAUTH_PREFILL_KEY = "eh_oauth_prefill_name";
 
@@ -109,7 +110,7 @@ function isKnowledgeBaseRoute(pathname: string | null): boolean {
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  if (pathname === "/demo" || pathname === "/demo/") return children;
+  if (isDemoRoute(pathname)) return children;
   return <SessionProvider knowledgeBaseRoute={isKnowledgeBaseRoute(pathname)}>{children}</SessionProvider>;
 }
 

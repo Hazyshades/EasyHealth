@@ -20,6 +20,8 @@ jobs:
         with:
           version: 9.15.4
       - run: pnpm install --frozen-lockfile
+      - name: Verify public demo isolation and source navigation
+        run: pnpm test:eh186
       - name: Run EH-151 route fixtures
         run: pnpm test:eh151
       - name: Run EH-152 management fixtures

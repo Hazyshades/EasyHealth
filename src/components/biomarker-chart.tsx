@@ -75,7 +75,7 @@ export function BiomarkerChart({
                   href={payload.source!.href}
                   aria-label={`Open ${payload.observed_at} report, ${payload.value} ${payload.unit}`}
                 >
-                  <circle cx={cx} cy={cy} r={18} fill="transparent" />
+                  <circle cx={cx} cy={cy} r={22} fill="transparent" />
                   <circle cx={cx} cy={cy} r={6} fill="white" stroke="#0d9488" strokeWidth={3} />
                 </Link>
               ) : true}
