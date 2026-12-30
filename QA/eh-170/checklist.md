@@ -177,9 +177,13 @@ are available; enabled browser evidence remains pending.
 - [ ] **Production workflow verification:** CI run
   [#46187928761](https://github.com/Hazyshades/EasyHealth/actions/runs/46187928761)
   passed its database and integration jobs. The overall run failed at
-  `Verify every test suite is workflow-reachable` because EH-170 suites are not
-  wired into that workflow. Enabled-cohort browser, provider, and retention
-  evidence remains pending.
+  `Verify every test suite is workflow-reachable` because it omitted EH-170.
+  The workflow now runs `pnpm test:eh170` in `verify` (including navigation)
+  and `pnpm test:eh170-db` in `database`. On 2026-12-30 local coverage passed
+  (137 covered, 0 orphaned), as did the coverage contract and both TypeScript
+  checks. The local pgTAP rerun was blocked by unavailable Supabase and Docker.
+  CI must confirm the database step. Enabled-cohort browser, provider, and
+  retention evidence remains pending.
 - [ ] Enabled-cohort browser run — required for Clinic and Dictaphone live
   controls; the disabled preview is covered by EH170-UI-01.
 - [ ] Provider adapter smoke — required with an approved transcription provider
