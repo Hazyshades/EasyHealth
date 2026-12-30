@@ -5,6 +5,14 @@ import { applyPublicShareResponsePolicy } from "@/lib/share-links/public-respons
 import { requireTrustedIngress } from "@/lib/share-links/trusted-ingress";
 
 export async function middleware(request: NextRequest) {
+  if (request.nextUrl.pathname === "/demo" || request.nextUrl.pathname === "/demo/") {
+    const response = process.env.INTERACTIVE_DEMO_ENABLED === "true"
+      ? NextResponse.next()
+      : new NextResponse(null, { status: 404 });
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
+  }
+
   if (request.nextUrl.pathname.startsWith("/share/")) {
     const ingress = requireTrustedIngress(request);
     if (!ingress.ok) {
@@ -54,6 +62,7 @@ export const runtime = "nodejs";
 
 export const config = {
   matcher: [
+    "/demo",
     "/app",
     "/app/:path*",
     "/onboarding",

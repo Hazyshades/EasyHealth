@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,6 +12,51 @@ import { SourceHighlightOverlay } from "@/components/documents/source-highlight-
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 3;
 const ZOOM_STEP = 0.25;
+
+export function SourcePageNumber({
+  currentPage,
+  pageCount,
+}: {
+  currentPage: number;
+  pageCount: number;
+}) {
+  return (
+    <span aria-live="polite" className="px-2 text-sm text-[var(--eh-text-secondary)]">
+      Page {currentPage} / {pageCount}
+    </span>
+  );
+}
+
+export function DocumentSourceFrame({
+  toolbar,
+  children,
+  footer,
+  isPdf = false,
+}: {
+  toolbar: ReactNode;
+  children: ReactNode;
+  footer?: ReactNode;
+  isPdf?: boolean;
+}) {
+  return (
+    <SurfaceCard
+      padding="sm"
+      className={`flex min-w-0 flex-col lg:h-full ${isPdf ? "min-h-[720px]" : "min-h-[480px]"}`}
+    >
+      {toolbar && (
+        <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2">
+          {toolbar}
+        </div>
+      )}
+      <div
+        className={`flex-1 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-2 ${isPdf ? "min-h-[680px]" : "min-h-[400px]"}`}
+      >
+        {children}
+      </div>
+      {footer}
+    </SurfaceCard>
+  );
+}
 
 export type DocumentSourcePaneProps = {
   filename: string;
@@ -108,13 +153,8 @@ export function DocumentSourcePane({
     onRetryPage();
   }
 
-  return (
-    <SurfaceCard
-      padding="sm"
-      className={`flex min-w-0 flex-col lg:h-full ${isPdf ? "min-h-[720px]" : "min-h-[480px]"}`}
-    >
-      {(showPagePreviews || !isPdf) && (
-        <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2">
+  const toolbar = (showPagePreviews || !isPdf) && (
+        <>
           <div className="flex items-center gap-1">
             {pageCount > 0 && (
               <>
@@ -128,12 +168,7 @@ export function DocumentSourcePane({
                 >
                   <ChevronLeft className="size-4" />
                 </Button>
-                <span
-                  aria-live="polite"
-                  className="px-2 text-sm text-[var(--eh-text-secondary)]"
-                >
-                  Page {currentPage} / {pageCount}
-                </span>
+                <SourcePageNumber currentPage={currentPage} pageCount={pageCount} />
                 <Button
                   variant="outline"
                   size="icon"
@@ -172,12 +207,11 @@ export function DocumentSourcePane({
               <Plus className="size-4" />
             </Button>
           </div>
-        </div>
-      )}
+        </>
+  );
 
-      <div
-        className={`flex-1 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-2 ${isPdf ? "min-h-[680px]" : "min-h-[400px]"}`}
-      >
+  const preview = (
+    <>
         {pageError ? (
           <div
             role="alert"
@@ -276,9 +310,14 @@ export function DocumentSourcePane({
             Preview not available. Use Download original.
           </p>
         )}
-      </div>
+    </>
+  );
 
-      {pinnedSource ? (
+  return (
+    <DocumentSourceFrame
+      toolbar={toolbar}
+      isPdf={isPdf}
+      footer={pinnedSource ? (
         <div
           aria-live="polite"
           className="mt-3 shrink-0 rounded-lg bg-slate-100 px-3 py-2 text-xs text-[var(--eh-text-secondary)]"
@@ -309,6 +348,8 @@ export function DocumentSourcePane({
           )}
         </div>
       ) : null}
-    </SurfaceCard>
+    >
+      {preview}
+    </DocumentSourceFrame>
   );
 }

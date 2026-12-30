@@ -109,7 +109,17 @@ function isKnowledgeBaseRoute(pathname: string | null): boolean {
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const knowledgeBaseRoute = isKnowledgeBaseRoute(pathname);
+  if (pathname === "/demo" || pathname === "/demo/") return children;
+  return <SessionProvider knowledgeBaseRoute={isKnowledgeBaseRoute(pathname)}>{children}</SessionProvider>;
+}
+
+function SessionProvider({
+  children,
+  knowledgeBaseRoute,
+}: {
+  children: React.ReactNode;
+  knowledgeBaseRoute: boolean;
+}) {
   const supabase = useMemo(() => createBrowserSupabaseClient(), []);
   const [loading, setLoading] = useState(true);
   const [authUserId, setAuthUserId] = useState<string | null>(null);

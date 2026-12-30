@@ -52,7 +52,9 @@ type StatusInfo = {
   variant: "success" | "warning" | "info" | "neutral";
 };
 
-function displayValue(o: Observation): string {
+function displayValue(
+  o: Pick<Observation, "value_text" | "value_kind" | "value" | "unit">,
+): string {
   if (isCensoredLabValueCell(o.value_text)) {
     return o.value_text?.trim() || "—";
   }
@@ -132,6 +134,56 @@ export function BiomarkerTable({
   }
 
   return (
+    <BiomarkerTableView
+      selectedObservationId={selectedObservationId}
+      rows={observations.map((o) => ({
+        ...o,
+        status: biomarkerStatus(o),
+        sourceHref: observationSourceHref(o, sourceReturnTo),
+        knowledgeHref: getKnowledgeArticleHref(o.measurement_definition_key),
+        assessmentExclusion: o.assessment_exclusion_reason
+          ? ASSESSMENT_EXCLUSION_LABELS[o.assessment_exclusion_reason]
+          : null,
+      }))}
+    />
+  );
+}
+
+type ResultRow = Omit<
+  Observation,
+  "measurement_definition_key" | "analyte_key" | "resolution_status"
+> & {
+  status: StatusInfo;
+  sourceHref: string | null;
+  sourceLabel?: string;
+  historyHref?: string;
+  knowledgeHref?: string | null;
+  assessmentExclusion?: string | null;
+};
+
+function ResultName({ row, selected }: { row: ResultRow; selected: boolean }) {
+  return row.historyHref ? (
+    <Link
+      href={row.historyHref}
+      aria-current={selected ? "true" : undefined}
+      aria-label={`${row.name} history, ${row.observed_at}`}
+      className="inline-block py-2 text-[var(--eh-brand)] underline underline-offset-4"
+    >
+      {row.name}
+    </Link>
+  ) : (
+    <span>{row.name}</span>
+  );
+}
+
+export function BiomarkerTableView({
+  rows,
+  selectedObservationId,
+}: {
+  rows: ResultRow[];
+  selectedObservationId: string | null;
+}) {
+  return (
     <>
       <div className="hidden md:block">
         <DataTable>
@@ -146,16 +198,9 @@ export function BiomarkerTable({
             </tr>
           </DataTableHead>
           <DataTableBody>
-            {observations.map((o) => {
-              const status = biomarkerStatus(o);
+            {rows.map((o) => {
+              const { status, sourceHref, knowledgeHref, assessmentExclusion } = o;
               const selected = o.id === selectedObservationId;
-              const sourceHref = observationSourceHref(o, sourceReturnTo);
-              const knowledgeHref = getKnowledgeArticleHref(
-                o.measurement_definition_key,
-              );
-              const assessmentExclusion = o.assessment_exclusion_reason
-                ? ASSESSMENT_EXCLUSION_LABELS[o.assessment_exclusion_reason]
-                : null;
               return (
                 <DataTableRow
                   key={o.id}
@@ -163,7 +208,7 @@ export function BiomarkerTable({
                 >
                   <DataTableCell className="font-medium">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span>{o.name}</span>
+                      <ResultName row={o} selected={selected} />
                       {knowledgeHref ? (
                         <Link
                           href={knowledgeHref}
@@ -223,7 +268,8 @@ export function BiomarkerTable({
                     {sourceHref ? (
                       <Link
                         href={sourceHref}
-                        aria-current={selected ? "true" : undefined}
+                        aria-label={o.sourceLabel}
+                        aria-current={selected && !o.historyHref ? "true" : undefined}
                         className="text-[var(--eh-brand)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--eh-brand)]"
                       >
                         {o.documents?.original_filename}
@@ -240,16 +286,9 @@ export function BiomarkerTable({
       </div>
 
       <ul className="space-y-3 md:hidden">
-        {observations.map((o) => {
-          const status = biomarkerStatus(o);
+        {rows.map((o) => {
+          const { status, sourceHref, knowledgeHref, assessmentExclusion } = o;
           const selected = o.id === selectedObservationId;
-          const sourceHref = observationSourceHref(o, sourceReturnTo);
-          const knowledgeHref = getKnowledgeArticleHref(
-            o.measurement_definition_key,
-          );
-          const assessmentExclusion = o.assessment_exclusion_reason
-            ? ASSESSMENT_EXCLUSION_LABELS[o.assessment_exclusion_reason]
-            : null;
           return (
             <li key={o.id}>
               <SurfaceCard
@@ -264,7 +303,7 @@ export function BiomarkerTable({
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <p className="font-medium text-[var(--eh-text-primary)]">
-                        {o.name}
+                        <ResultName row={o} selected={selected} />
                       </p>
                       {knowledgeHref ? (
                         <Link
@@ -291,8 +330,9 @@ export function BiomarkerTable({
                           {" · "}
                           <Link
                             href={sourceHref}
-                            aria-current={selected ? "true" : undefined}
-                            className="text-[var(--eh-brand)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--eh-brand)]"
+                            aria-label={o.sourceLabel}
+                            aria-current={selected && !o.historyHref ? "true" : undefined}
+                            className="break-words text-[var(--eh-brand)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--eh-brand)]"
                           >
                             {o.documents?.original_filename}
                           </Link>

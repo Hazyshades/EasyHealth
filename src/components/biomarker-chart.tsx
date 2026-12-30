@@ -34,11 +34,13 @@ export function BiomarkerChart({
   biomarkerName,
   points = [],
   selectedObservationId,
+  linkPoints = false,
 }: {
   data: Array<{ observed_at: string; value: number }>;
   biomarkerName: string;
   points?: BiomarkerChartPoint[];
   selectedObservationId?: string | null;
+  linkPoints?: boolean;
 }) {
   if (!data.length) {
     return (
@@ -60,11 +62,28 @@ export function BiomarkerChart({
             <XAxis dataKey="observed_at" tick={{ fontSize: 12 }} />
             <YAxis tick={{ fontSize: 12 }} />
             <Tooltip />
-            <Line type="monotone" dataKey="value" stroke="#0d9488" strokeWidth={2} dot />
+            <Line
+              type="monotone"
+              dataKey="value"
+              stroke="#0d9488"
+              strokeWidth={2}
+              activeDot={!linkPoints}
+              isAnimationActive={linkPoints ? false : undefined}
+              dot={linkPoints ? ({ cx, cy, payload }: { cx: number; cy: number; payload: BiomarkerChartPoint }) => (
+                <Link
+                  key={payload.id}
+                  href={payload.source!.href}
+                  aria-label={`Open ${payload.observed_at} report, ${payload.value} ${payload.unit}`}
+                >
+                  <circle cx={cx} cy={cy} r={18} fill="transparent" />
+                  <circle cx={cx} cy={cy} r={6} fill="white" stroke="#0d9488" strokeWidth={3} />
+                </Link>
+              ) : true}
+            />
           </LineChart>
         </ResponsiveContainer>
       </div>
-      {sorted.length === 1 && (
+      {sorted.length === 1 && !linkPoints && (
         <p className="mt-2 text-xs text-muted-foreground">
           Upload more labs with this biomarker to see a trend line.
         </p>
