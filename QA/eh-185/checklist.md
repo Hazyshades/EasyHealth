@@ -31,8 +31,8 @@ Use only the synthetic demo. Do not sign in, upload records or open a patient ac
 
 ## Developer evidence required
 
-- PASS: `pnpm generate:demo-dataset` twice, identical SHA-256 `688fc407e313105355630e4cd9954a274bf47bfd6d78e4620b5b6227a8f0d405`. No service, upload or account needed. Evaluation date `2026-12-01`, Registry `2026-08-23.0` with manifest digest in JSON.
-- PASS: `pnpm check:demo-dataset` compared two builds and the checked bytes, resolved point IDs to native rows, rejected a missing point source and an injected author field. Run this before publication, without regenerating first.
+- PASS: `pnpm generate:demo-dataset` twice, identical SHA-256 `1b909911173667b67088826c35ffe1abc5572769bb61e2fed8e538e4419505d4`. No service, upload or account needed. Evaluation date `2026-12-01`, Registry `2026-08-23.0` with manifest digest in JSON.
+- PASS: `pnpm check:demo-dataset` compared two builds and the checked bytes, resolved all five points, rejected missing and mismatched sources and an injected author field. Both creatinine values appear in history. Only the outdated baseline enters the assessment. Run this before publication, without regenerating first.
 - PASS: inspected all three document headers. Only demo IDs, synthetic filenames, study dates, synthetic laboratory labels and document type are present. No embedded document files or patient identifiers.
 - PASS: direct `tsc --noEmit` and `pnpm check:eh147`. No EH-147 fixtures or approvals were regenerated. The package `pretypecheck` hook could not find a standalone `pnpm` on PATH. The other scripts ran via `corepack.cmd pnpm`.
 

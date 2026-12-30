@@ -10,7 +10,7 @@ Build local JSON from explicit synthetic values. No upload, account, UI or clini
 
 ## Decisions
 
-Use semantic row IDs instead of array offsets. Resolve serum results through the current pinned catalog and use SI admission values for comparison. Retain native ranges. Replace private document URLs with local row references. Freeze the assessment clock.
+Use semantic row IDs instead of array offsets. Resolve serum results through the pinned catalog. Apply trend eligibility separately from assessment admission so pending creatinine remains visible in SI history without replacing the assessed baseline. Retain native ranges. Replace private document URLs with local row references. Freeze the assessment clock.
 
 ## Risks / Trade-offs
 

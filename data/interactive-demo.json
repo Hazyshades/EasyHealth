@@ -101,6 +101,21 @@
           "conversionEligible": true,
           "converted": false,
           "documentId": "demo-baseline"
+        },
+        {
+          "id": "demo-latest-creatinine",
+          "observedAt": "2026-11-25",
+          "displayValue": 84,
+          "displayUnit": "µmol/L",
+          "displayReferenceLow": 45,
+          "displayReferenceHigh": 110,
+          "nativeValue": 84,
+          "nativeUnit": "µmol/L",
+          "nativeReferenceLow": 45,
+          "nativeReferenceHigh": 110,
+          "conversionEligible": true,
+          "converted": false,
+          "documentId": "demo-latest"
         }
       ]
     },
