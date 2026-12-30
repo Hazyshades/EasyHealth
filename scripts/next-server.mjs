@@ -18,6 +18,9 @@ function normalizePeerAddress(value) {
 }
 
 const dev = process.argv.includes("--dev");
+if (!dev && process.env.RAILWAY_ENVIRONMENT_NAME === "production") {
+  process.env.INTERACTIVE_DEMO_ENABLED ??= "true";
+}
 const hostname = process.env.NEXT_HOSTNAME ?? "0.0.0.0";
 const port = Number(process.env.PORT ?? "3000");
 const tlsEnabled = process.env.NEXT_TLS_ENABLED === "1";
