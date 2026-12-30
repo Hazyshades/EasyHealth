@@ -87,7 +87,7 @@ function testSafeCallbackReasons(): void {
       needsProfileGate: false,
       needsConsentGate: false,
     }),
-    "/?signin=error&reason=auth-exchange",
+    "/login?signin=error&reason=auth-exchange",
   );
   assert.equal(
     resolveAuthCallbackPath({
@@ -99,7 +99,7 @@ function testSafeCallbackReasons(): void {
       needsProfileGate: false,
       needsConsentGate: false,
     }),
-    "/?signin=error&reason=profile-setup",
+    "/login?signin=error&reason=profile-setup",
   );
 }
 
