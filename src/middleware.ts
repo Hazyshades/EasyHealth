@@ -63,9 +63,9 @@ export const runtime = "nodejs";
 
 export const config = {
   matcher: [
-    "/demo",
     "/app",
     "/app/:path*",
+    "/demo",
     "/onboarding",
     "/onboarding/:path*",
     "/share/:path*",
