@@ -129,6 +129,8 @@
     "test:score-readiness-contribution-invariant": "tsx scripts/verify-score-readiness-contribution-invariant.ts",
     "test:eh149": "tsx scripts/verify-eh149-biomarker-dynamics.ts",
     "test:eh147": "tsx scripts/verify-eh147-assessment-golden.ts --technical-check",
+    "generate:demo-dataset": "tsx scripts/demo-dataset.ts --write",
+    "check:demo-dataset": "tsx scripts/demo-dataset.ts --check",
     "check:eh147": "tsx scripts/verify-eh147-assessment-golden.ts --check",
     "report:eh147": "tsx scripts/verify-eh147-assessment-golden.ts --technical-check --report",
     "smoke:eh145": "tsx scripts/eh145-smoke-provenance-panel.mts",

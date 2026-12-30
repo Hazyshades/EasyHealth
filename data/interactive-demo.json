@@ -1,0 +1,275 @@
+{
+  "synthetic": true,
+  "subject": "demo-person",
+  "asOf": "2026-12-01",
+  "registryVersion": "2026-08-23.0",
+  "registryDigest": "0576e6fbc6d5d6d74d93a95ca2e4ec0e653a5f34f6d61ad2127932b7174f983d",
+  "reports": [
+    {
+      "id": "demo-baseline",
+      "observed_at": "2024-02-20",
+      "lab_name": "Synthetic Lab A",
+      "original_filename": "demo-baseline.json",
+      "document_type": "lab_result"
+    },
+    {
+      "id": "demo-followup",
+      "observed_at": "2026-08-14",
+      "lab_name": "Synthetic Lab B",
+      "original_filename": "demo-followup.json",
+      "document_type": "lab_result"
+    },
+    {
+      "id": "demo-latest",
+      "observed_at": "2026-11-25",
+      "lab_name": "Synthetic Lab A",
+      "original_filename": "demo-latest.json",
+      "document_type": "lab_result"
+    }
+  ],
+  "rows": [
+    {
+      "id": "demo-baseline-glucose",
+      "document_id": "demo-baseline",
+      "name": "Glucose",
+      "value": 90,
+      "unit": "mg/dL",
+      "ref_low": 70,
+      "ref_high": 99,
+      "verification": "user_verified"
+    },
+    {
+      "id": "demo-baseline-creatinine",
+      "document_id": "demo-baseline",
+      "name": "Creatinine",
+      "value": 76,
+      "unit": "µmol/L",
+      "ref_low": 45,
+      "ref_high": 110,
+      "verification": "user_verified"
+    },
+    {
+      "id": "demo-followup-glucose",
+      "document_id": "demo-followup",
+      "name": "Glucose",
+      "value": 5,
+      "unit": "mmol/L",
+      "ref_low": 3.9,
+      "ref_high": 5.5,
+      "verification": "user_verified"
+    },
+    {
+      "id": "demo-latest-glucose",
+      "document_id": "demo-latest",
+      "name": "Glucose",
+      "value": 117,
+      "unit": "mg/dL",
+      "ref_low": 70,
+      "ref_high": 99,
+      "verification": "user_verified"
+    },
+    {
+      "id": "demo-latest-creatinine",
+      "document_id": "demo-latest",
+      "name": "Creatinine",
+      "value": 84,
+      "unit": "µmol/L",
+      "ref_low": 45,
+      "ref_high": 110,
+      "verification": "pending"
+    }
+  ],
+  "history": [
+    {
+      "id": "creatinine_serum::µmol/l::__shared__",
+      "measurementDefinitionKey": "creatinine_serum",
+      "label": "Creatinine · µmol/L",
+      "unit": "µmol/L",
+      "normalized": false,
+      "points": [
+        {
+          "id": "demo-baseline-creatinine",
+          "observedAt": "2024-02-20",
+          "displayValue": 76,
+          "displayUnit": "µmol/L",
+          "displayReferenceLow": 45,
+          "displayReferenceHigh": 110,
+          "nativeValue": 76,
+          "nativeUnit": "µmol/L",
+          "nativeReferenceLow": 45,
+          "nativeReferenceHigh": 110,
+          "conversionEligible": true,
+          "converted": false,
+          "documentId": "demo-baseline"
+        }
+      ]
+    },
+    {
+      "id": "glucose_serum::mmol/l::__shared__",
+      "measurementDefinitionKey": "glucose_serum",
+      "label": "Glucose · mmol/L",
+      "unit": "mmol/L",
+      "normalized": true,
+      "points": [
+        {
+          "id": "demo-baseline-glucose",
+          "observedAt": "2024-02-20",
+          "displayValue": 5,
+          "displayUnit": "mmol/L",
+          "displayReferenceLow": 3.89,
+          "displayReferenceHigh": 5.49,
+          "nativeValue": 90,
+          "nativeUnit": "mg/dL",
+          "nativeReferenceLow": 70,
+          "nativeReferenceHigh": 99,
+          "conversionEligible": true,
+          "converted": true,
+          "documentId": "demo-baseline"
+        },
+        {
+          "id": "demo-followup-glucose",
+          "observedAt": "2026-08-14",
+          "displayValue": 5,
+          "displayUnit": "mmol/L",
+          "displayReferenceLow": 3.9,
+          "displayReferenceHigh": 5.5,
+          "nativeValue": 5,
+          "nativeUnit": "mmol/L",
+          "nativeReferenceLow": 3.9,
+          "nativeReferenceHigh": 5.5,
+          "conversionEligible": true,
+          "converted": false,
+          "documentId": "demo-followup"
+        },
+        {
+          "id": "demo-latest-glucose",
+          "observedAt": "2026-11-25",
+          "displayValue": 6.49,
+          "displayUnit": "mmol/L",
+          "displayReferenceLow": 3.89,
+          "displayReferenceHigh": 5.49,
+          "nativeValue": 117,
+          "nativeUnit": "mg/dL",
+          "nativeReferenceLow": 70,
+          "nativeReferenceHigh": 99,
+          "conversionEligible": true,
+          "converted": true,
+          "documentId": "demo-latest"
+        }
+      ]
+    }
+  ],
+  "assessment": {
+    "overall_state_score": null,
+    "systems": [
+      {
+        "id": "cardiovascular",
+        "scoreability": "incomplete",
+        "state_score": null,
+        "reasons": [
+          "missing",
+          "missing",
+          "missing"
+        ],
+        "markers": []
+      },
+      {
+        "id": "metabolic",
+        "scoreability": "incomplete",
+        "state_score": null,
+        "reasons": [
+          "missing"
+        ],
+        "markers": [
+          {
+            "observation_id": "demo-latest-glucose",
+            "key": "glucose",
+            "status": "out_of_range",
+            "freshness_status": "current",
+            "value": 6.49,
+            "unit": "mmol/L"
+          }
+        ]
+      },
+      {
+        "id": "thyroid",
+        "scoreability": "incomplete",
+        "state_score": null,
+        "reasons": [
+          "missing",
+          "missing"
+        ],
+        "markers": []
+      },
+      {
+        "id": "liver",
+        "scoreability": "incomplete",
+        "state_score": null,
+        "reasons": [
+          "missing",
+          "missing",
+          "missing",
+          "missing",
+          "missing"
+        ],
+        "markers": []
+      },
+      {
+        "id": "kidney",
+        "scoreability": "incomplete",
+        "state_score": null,
+        "reasons": [
+          "outdated",
+          "missing"
+        ],
+        "markers": [
+          {
+            "observation_id": "demo-baseline-creatinine",
+            "key": "creatinine",
+            "status": "in_range",
+            "freshness_status": "outdated",
+            "value": 76,
+            "unit": "µmol/L"
+          }
+        ]
+      },
+      {
+        "id": "blood",
+        "scoreability": "incomplete",
+        "state_score": null,
+        "reasons": [
+          "missing",
+          "missing",
+          "missing",
+          "missing"
+        ],
+        "markers": []
+      },
+      {
+        "id": "nutrients",
+        "scoreability": "incomplete",
+        "state_score": null,
+        "reasons": [
+          "missing",
+          "missing",
+          "missing"
+        ],
+        "markers": []
+      },
+      {
+        "id": "inflammation",
+        "scoreability": "non_scoreable",
+        "state_score": null,
+        "reasons": [],
+        "markers": []
+      }
+    ],
+    "exclusions": [
+      {
+        "id": "demo-latest-creatinine",
+        "reason": "verification_required",
+        "explanation": "This result is not verified yet."
+      }
+    ]
+  }
+}
