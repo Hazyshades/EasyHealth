@@ -112,3 +112,4 @@ test_ruseluts
 .wiki-export/
 
 .omp
+/graphify-out/
