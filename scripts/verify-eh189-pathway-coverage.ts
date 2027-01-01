@@ -215,68 +215,67 @@ assert.equal(
   ]).groups.find((group) => group.id === "fasting")?.status,
   "Missing",
 );
-assert.equal(
-  evaluatePathwayCoverage({
-    profileId,
-    pathway: {
-      ...pathway,
-      groups: [
+const postMeal = {
+  ...pathway,
+  groups: [
+    {
+      id: "post-meal",
+      required: true,
+      alternatives: [
         {
-          id: "post-meal",
-          required: true,
-          alternatives: [
-            {
-              measurementKey: "post_prandial_glucose_plasma",
-              specimen: "plasma",
-              modifier: "post_prandial",
-            },
-          ],
+          measurementKey: "post_prandial_glucose_plasma",
+          specimen: "plasma",
+          modifier: "post_prandial",
         },
       ],
     },
-    observations: [
+  ],
+} satisfies PathwayDefinition;
+assert.equal(
+  cover(
+    [
       observation("pp", {
         measurementDefinitionKey: "post_prandial_glucose_plasma",
         specimen: "plasma",
         modifier: "post-prandial",
       }),
     ],
-    asOf,
-  }).groups[0]?.status,
+    postMeal,
+  ).groups[0]?.status,
   "Available",
 );
-assert.equal(
-  evaluatePathwayCoverage({
-    profileId,
-    pathway: {
-      ...pathway,
-      groups: [
+const hemoglobin = {
+  ...pathway,
+  groups: [
+    {
+      id: "hemoglobin",
+      required: true,
+      alternatives: [
         {
-          id: "hemoglobin",
-          required: true,
-          alternatives: [
-            {
-              measurementKey: "hemoglobin_whole_blood",
-              specimen: "whole_blood",
-              modifier: null,
-            },
-          ],
+          measurementKey: "hemoglobin_whole_blood",
+          specimen: "whole_blood",
+          modifier: null,
         },
       ],
     },
-    observations: [
-      observation("hb", {
-        measurementDefinitionKey: "hemoglobin_whole_blood",
-        specimen: "unspecified",
-        value: 138,
-        valueText: "138",
-        rawReferenceText: "120-160",
-        refLow: 120,
-        refHigh: 160,
-      }),
-    ],
-    asOf,
-  }).groups[0]?.status,
+  ],
+} satisfies PathwayDefinition;
+const hemoglobinRow = {
+  measurementDefinitionKey: "hemoglobin_whole_blood",
+  specimen: "unspecified",
+  value: 138,
+  valueText: "138",
+  rawReferenceText: "120-160",
+  refLow: 120,
+  refHigh: 160,
+};
+assert.equal(
+  cover([observation("hb", hemoglobinRow)], hemoglobin).groups[0]?.status,
+  "Available",
+);
+assert.equal(
+  cover([observation("hb-none", { ...hemoglobinRow, specimen: "none" })], hemoglobin)
+    .groups[0]?.status,
   "Available",
 );
 

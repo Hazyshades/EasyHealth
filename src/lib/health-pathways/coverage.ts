@@ -114,7 +114,8 @@ function canonicalModifier(value: string | null | undefined): string | null {
 
 function specimenCompatible(expected: string, actual: string | null): boolean {
   const stated = snakeCaseToken(actual ?? "");
-  if (!stated || stated === "unspecified") return true;
+  if (!stated || stated === "unspecified" || stated === "none" || stated === "unknown")
+    return true;
   return stated === snakeCaseToken(expected);
 }
 
