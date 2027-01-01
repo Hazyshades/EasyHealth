@@ -24,6 +24,7 @@
     "check:knowledge-base": "tsx scripts/check-knowledge-base.ts",
     "check:health-pathways": "tsx scripts/check-health-pathways.ts",
     "test:eh188": "tsx scripts/verify-eh188-health-pathways.ts",
+    "test:eh189": "tsx scripts/verify-eh189-pathway-coverage.ts",
     "test:knowledge-base": "tsx scripts/verify-knowledge-base.ts",
     "test:knowledge-base-catalog": "tsx scripts/verify-knowledge-base-catalog.ts",
     "test:knowledge-base-client-imports": "tsx scripts/verify-knowledge-base-client-imports.ts",

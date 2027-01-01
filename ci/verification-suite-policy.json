@@ -249,6 +249,14 @@
       "reason": "EH-188 gates pathway publication, release identity and Health Profile score neutrality."
     },
     {
+      "script": "test:eh189",
+      "verificationFiles": ["scripts/verify-eh189-pathway-coverage.ts"],
+      "job": "verify",
+      "environment": "node-only",
+      "owner": "Backend / Clinical Product",
+      "reason": "EH-189 gates dated pathway coverage, required-group counts and profile isolation."
+    },
+    {
       "script": "test:eh187",
       "verificationFiles": ["scripts/verify-eh187-demo-conversion.ts"],
       "job": "verify",
