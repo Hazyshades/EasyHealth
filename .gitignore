@@ -113,3 +113,4 @@ test_ruseluts
 
 .omp
 /graphify-out/
+__pycache__/
