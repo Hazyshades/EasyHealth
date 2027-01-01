@@ -219,6 +219,10 @@ jobs:
         run: pnpm test:health-profile-reported-results
       - name: Verify EH-143 readiness and null-result contract
         run: pnpm test:eh143
+      - name: Validate authored health pathways against prior releases
+        run: pnpm check:health-pathways
+      - name: Verify EH-188 pathway contracts and Health Profile neutrality
+        run: pnpm test:eh188
       - name: Verify EH-140 Knowledge Base safety gate
         run: pnpm test:eh140
       - name: Verify public panel education overlay
