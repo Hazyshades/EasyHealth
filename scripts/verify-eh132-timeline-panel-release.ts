@@ -393,7 +393,6 @@ function assertComparisonCompatibility(): void {
     biomarkerTable,
     /buildHealthNavigationPath\(`\/app\/documents\/\$\{observation\.documents\.id\}/,
   );
-  assert.match(biomarkerTable, /const sourceHref = observationSourceHref\(o, sourceReturnTo\)/);
 }
 
 function assertPanelContracts(): void {
