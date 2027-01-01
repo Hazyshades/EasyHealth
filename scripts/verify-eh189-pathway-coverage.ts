@@ -56,7 +56,6 @@ function observation(
     hasActiveRevision: true,
     outcome: "resolved",
     registryBindingReady: true,
-    hasReviewedAssessmentBinding: false,
     verificationStatus: "user_verified",
     valueKind: "numeric",
     value: 5,
@@ -205,6 +204,80 @@ assert.equal(
     }),
   ]).groups.find((group) => group.id === "fasting")?.status,
   "Incompatible",
+);
+assert.equal(
+  cover([
+    observation("pp", {
+      measurementDefinitionKey: "post_prandial_glucose_plasma",
+      specimen: "plasma",
+      modifier: "post-prandial",
+    }),
+  ]).groups.find((group) => group.id === "fasting")?.status,
+  "Missing",
+);
+assert.equal(
+  evaluatePathwayCoverage({
+    profileId,
+    pathway: {
+      ...pathway,
+      groups: [
+        {
+          id: "post-meal",
+          required: true,
+          alternatives: [
+            {
+              measurementKey: "post_prandial_glucose_plasma",
+              specimen: "plasma",
+              modifier: "post_prandial",
+            },
+          ],
+        },
+      ],
+    },
+    observations: [
+      observation("pp", {
+        measurementDefinitionKey: "post_prandial_glucose_plasma",
+        specimen: "plasma",
+        modifier: "post-prandial",
+      }),
+    ],
+    asOf,
+  }).groups[0]?.status,
+  "Available",
+);
+assert.equal(
+  evaluatePathwayCoverage({
+    profileId,
+    pathway: {
+      ...pathway,
+      groups: [
+        {
+          id: "hemoglobin",
+          required: true,
+          alternatives: [
+            {
+              measurementKey: "hemoglobin_whole_blood",
+              specimen: "whole_blood",
+              modifier: null,
+            },
+          ],
+        },
+      ],
+    },
+    observations: [
+      observation("hb", {
+        measurementDefinitionKey: "hemoglobin_whole_blood",
+        specimen: "unspecified",
+        value: 138,
+        valueText: "138",
+        rawReferenceText: "120-160",
+        refLow: 120,
+        refHigh: 160,
+      }),
+    ],
+    asOf,
+  }).groups[0]?.status,
+  "Available",
 );
 
 const censored = cover([

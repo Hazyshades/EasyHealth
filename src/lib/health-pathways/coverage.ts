@@ -1,5 +1,6 @@
+import { snakeCaseToken } from "../biomarkers/normalize";
 import type { ResolverResult } from "../biomarkers/types";
-import type { ValueKind } from "../biomarkers/qualitative";
+import { coerceClinicalModifier, type ValueKind } from "../biomarkers/qualitative";
 import { evaluateAssessmentEligibility } from "../health-profile-assessment-eligibility";
 import {
   evaluateObservationFreshness,
@@ -32,7 +33,6 @@ export type PathwayCoverageObservation = Readonly<{
   hasActiveRevision: boolean;
   outcome: ResolverResult | null;
   registryBindingReady: boolean;
-  hasReviewedAssessmentBinding: boolean;
   verificationStatus: string | null;
   valueKind: ValueKind | null;
   value: unknown;
@@ -104,15 +104,18 @@ function unavailable(
   };
 }
 
-function normalizeModifier(value: string | null | undefined): string | null {
-  if (value == null) return null;
-  const trimmed = value.trim();
-  if (!trimmed || trimmed === "none") return null;
-  return trimmed;
+function canonicalModifier(value: string | null | undefined): string | null {
+  const coerced = coerceClinicalModifier(value);
+  if (coerced === "none") return null;
+  const token = snakeCaseToken(coerced);
+  if (!token || token === "none") return null;
+  return token === "postprandial" ? "post_prandial" : token;
 }
 
-function specimenMatches(expected: string, actual: string | null): boolean {
-  return (actual ?? "").trim().toLowerCase() === expected.trim().toLowerCase();
+function specimenCompatible(expected: string, actual: string | null): boolean {
+  const stated = snakeCaseToken(actual ?? "");
+  if (!stated || stated === "unspecified") return true;
+  return stated === snakeCaseToken(expected);
 }
 
 function pathwayMaxAgeDays(pathway: PathwayDefinition): number {
@@ -152,8 +155,8 @@ function classify(
   );
   if (!alternative) return null;
   if (
-    !specimenMatches(alternative.specimen, observation.specimen) ||
-    normalizeModifier(observation.modifier) !== alternative.modifier
+    !specimenCompatible(alternative.specimen, observation.specimen) ||
+    canonicalModifier(observation.modifier) !== alternative.modifier
   ) {
     return {
       status: "Incompatible",

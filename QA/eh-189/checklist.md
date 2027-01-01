@@ -35,7 +35,7 @@ Architecture and Backend own reproduction from the repository root.
 - PASS: `pnpm test:eh188` and `pnpm check:eh147`. Health Profile output stayed the same after coverage evaluation. EH-147 pack hash `6fcbe8567c0173062bfbfce6a9c9f9469843ff49d02faba60369f51be506a7ed`, 22 cases.
 - PASS: direct `tsc --noEmit`, `pnpm check:ci-suite-coverage` (`test:eh189` covered), `pnpm check:ci-suite-coverage-contract`, `pnpm check:fail-fast-verification`, strict OpenSpec validation.
 
-Semantic difference: pathway coverage reuses assessment eligibility and freshness, but it does not require a Health Profile score binding. It uses the strictest freshness window among the pathway related systems.
+Semantic difference: pathway coverage reuses assessment eligibility and freshness, but it does not require a Health Profile score binding. It uses the strictest freshness window among the pathway related systems. Specimen and modifier matching reuse Registry identity normalization, including unstated CBC specimen and `post-prandial`.
 
 ## Out of scope or not manually testable yet
 

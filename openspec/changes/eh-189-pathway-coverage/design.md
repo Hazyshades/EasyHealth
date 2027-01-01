@@ -14,7 +14,7 @@ EH-188 publishes approved pathway versions. Health Profile already decides asses
 
 Reuse `evaluateAssessmentEligibility` and `evaluateObservationFreshness`. Pathway coverage does not require a Health Profile score binding: a reviewed pathway measurement can cover a group without becoming a score input. Document that difference.
 
-Match a group alternative by measurement key, specimen and modifier. Treat blank or `none` modifier as the pathway `null` modifier.
+Match a group alternative by measurement key, then reuse Registry identity normalization. Canonicalize modifiers with `snakeCaseToken` and the `postprandial` alias. Treat blank, `none` or `unspecified` specimen as unstated: the resolved measurement key already carries specimen identity. A stated specimen that disagrees with the alternative stays Incompatible.
 
 Classify each matching observation, then pick the best status: Available, Needs review, Outdated, Incompatible, Not assessable. Missing means no remaining authorized row. Deleted rows are absent. Among equal statuses, keep the later observation date, then the stable observation id.
 
