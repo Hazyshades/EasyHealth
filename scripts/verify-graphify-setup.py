@@ -1,5 +1,7 @@
 """Run with the Graphify tool's Python interpreter (tomlkit and MCP installed)."""
+import importlib.util
 import json
+import os
 from pathlib import Path
 import queue
 import shutil
@@ -10,7 +12,7 @@ import threading
 import unittest
 
 import tomlkit
-from graphify_setup import configure
+from graphify_setup import configure, extract_graph
 
 NODE = shutil.which("node")
 GIT = shutil.which("git")
@@ -18,7 +20,7 @@ SERVER = Path(sys.executable).parent / ("graphify-mcp.exe" if sys.platform == "w
 
 
 def git(root, *args):
-    return subprocess.run([GIT, "-C", str(root), *args], check=True, capture_output=True, text=True)
+    return subprocess.run([GIT, "-C", str(root), *args], check=True, capture_output=True, text=True, encoding="utf-8")
 
 
 def graph(root, count=1, marker=None):
@@ -104,6 +106,54 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(parsed["mcp_servers"]["other"]["command"], "existing-server")
         self.assertTrue(json.loads(self.omp.read_text())["custom"])
         self.assertEqual(parsed["mcp_servers"]["graphify"]["command"], NODE)
+
+    def test_owned_client_options_survive_refresh(self):
+        launcher = self.setup()
+        doc = tomlkit.parse(self.codex.read_text(encoding="utf-8"))
+        options = {"enabled": False, "enabled_tools": ["graph_stats"], "startup_timeout_sec": 120}
+        doc["mcp_servers"]["graphify"].update(options)
+        self.codex.write_text(tomlkit.dumps(doc), encoding="utf-8")
+        omp = json.loads(self.omp.read_text(encoding="utf-8"))
+        omp["mcpServers"]["graphify"]["enabled"] = False
+        self.omp.write_text(json.dumps(omp), encoding="utf-8")
+        self.setup()
+        after = tomlkit.parse(self.codex.read_text(encoding="utf-8"))["mcp_servers"]["graphify"]
+        for key, value in options.items():
+            self.assertEqual(after[key], value)
+        self.assertEqual(after["args"], [str(launcher)])
+        self.assertFalse(json.loads(self.omp.read_text(encoding="utf-8"))["mcpServers"]["graphify"]["enabled"])
+
+    def test_unicode_checkout_path(self):
+        root = Path(self.temp.name) / "Проект с пробелами"
+        root.mkdir()
+        git(root, "init", "-q")
+        spec = importlib.util.spec_from_file_location("graphify_bootstrap", Path(__file__).with_name("setup-graphify.py"))
+        bootstrap = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(bootstrap)
+        actual = bootstrap.run(GIT, "rev-parse", "--show-toplevel", cwd=root, capture=True).stdout.strip()
+        self.assertEqual(Path(actual).resolve(), root.resolve())
+
+    def test_output_override_cannot_redirect_index(self):
+        root = Path(self.temp.name) / "source repo"
+        root.mkdir()
+        git(root, "init", "-q")
+        (root / "sample.py").write_text("def calculate_score(value):\n    return value * 2\n", encoding="utf-8")
+        foreign = Path(self.temp.name) / "foreign graph"
+        foreign.mkdir()
+        sentinel = foreign / "graph.json"
+        sentinel.write_text("unchanged", encoding="utf-8")
+        previous = os.environ.get("GRAPHIFY_OUT")
+        os.environ["GRAPHIFY_OUT"] = str(foreign)
+        try:
+            extract_graph(SERVER.with_name("graphify.exe" if sys.platform == "win32" else "graphify"), root)
+        finally:
+            if previous is None:
+                os.environ.pop("GRAPHIFY_OUT", None)
+            else:
+                os.environ["GRAPHIFY_OUT"] = previous
+        self.assertEqual(sentinel.read_text(encoding="utf-8"), "unchanged")
+        extracted = json.loads((root / "graphify-out/graph.json").read_text(encoding="utf-8"))
+        self.assertTrue(any("calculate_score" in n["label"] for n in extracted["nodes"]))
 
     def test_conflict_leaves_both_configs_unchanged(self):
         self.seed('model="keep"\n', {"mcpServers": {"graphify": {"url": "https://example.invalid"}}})

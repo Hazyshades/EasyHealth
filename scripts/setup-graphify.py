@@ -14,7 +14,7 @@ TOMLKIT_VERSION = "0.13.3"
 
 def run(*args, capture=False, **kwargs):
     return subprocess.run(
-        [str(arg) for arg in args], check=True, text=True,
+        [str(arg) for arg in args], check=True, text=True, encoding="utf-8",
         stdout=subprocess.PIPE if capture else None, **kwargs,
     )
 

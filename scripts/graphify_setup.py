@@ -56,7 +56,10 @@ def configure(home, git, node, server, replace=False, codex_home=None):
         existing = servers.get("graphify")
         if existing is not None and not owned(existing, launcher, home) and not replace:
             raise ValueError(f"{path}: graphify already belongs to another configuration. Review it, then use --replace-graphify if intended; no configs were changed")
-        servers["graphify"] = registration
+        if existing is not None and owned(existing, launcher, home):
+            existing.update(registration)
+        else:
+            servers["graphify"] = registration
         content = tomlkit.dumps(document) if path == codex else json.dumps(document, indent=2, ensure_ascii=False) + "\n"
         pending.append((path, content.encode("utf-8")))
     runtime = json.dumps({"git": str(git), "server": str(server)}, indent=2).encode("utf-8") + b"\n"
@@ -66,6 +69,13 @@ def configure(home, git, node, server, replace=False, codex_home=None):
         atomic_write(path, content)
         print(f"MCP configured: {path}")
     return launcher
+
+
+def extract_graph(cli, root):
+    subprocess.run(
+        [str(cli), "extract", str(root), "--code-only", "--max-workers", "4"],
+        cwd=root, check=True, env={**os.environ, "GRAPHIFY_OUT": "graphify-out"},
+    )
 
 
 def main():
@@ -83,7 +93,7 @@ def main():
     configure(home, args.git, args.node, args.server, args.replace_graphify, codex_home)
     if not args.no_index:
         root = Path(__file__).resolve().parent.parent
-        subprocess.run([str(args.cli), "extract", str(root), "--code-only", "--max-workers", "4"], cwd=root, check=True)
+        extract_graph(args.cli, root)
 
 
 if __name__ == "__main__":
