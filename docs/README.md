@@ -26,6 +26,10 @@ OpenSpec specifications define requirements; operations and data documentation e
 - [Registry 2.0 biomarker aliases](./05-data/biomarker-aliases.md)
 - [Registry 2.0 corpus evidence](./05-data/biomarker-corpus-evidence.md)
 
+### 08. Graph
+
+- [Graphify: локальная настройка, работа с графом и дальнейшие улучшения](./08-graph/README.md)
+
 ### Agent guidance
 
 - [Domain documentation workflow](./agents/domain.md)
