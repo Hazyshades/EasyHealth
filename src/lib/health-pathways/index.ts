@@ -179,3 +179,13 @@ export function createPathwayCatalog(
       version === undefined ? latest.get(id) : approved.get(`${id}@${version}`),
   };
 }
+
+export {
+  evaluatePathwayCoverage,
+  PATHWAY_COVERAGE_STATUSES,
+  type PathwayCoverageGroup,
+  type PathwayCoverageObservation,
+  type PathwayCoverageResult,
+  type PathwayCoverageSource,
+  type PathwayCoverageStatus,
+} from "./coverage";
