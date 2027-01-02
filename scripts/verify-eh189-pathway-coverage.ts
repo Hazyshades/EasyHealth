@@ -278,6 +278,52 @@ assert.equal(
     .groups[0]?.status,
   "Available",
 );
+const neutrophils = {
+  ...pathway,
+  groups: [
+    {
+      id: "neutrophils",
+      required: true,
+      alternatives: [
+        {
+          measurementKey: "neutrophils_percent",
+          specimen: "whole_blood",
+          modifier: null,
+        },
+      ],
+    },
+  ],
+} satisfies PathwayDefinition;
+assert.equal(
+  cover(
+    [
+      observation("neu", {
+        measurementDefinitionKey: "neutrophils_percent",
+        specimen: "whole_blood",
+        modifier: "percent",
+        value: 55,
+        valueText: "55",
+        rawReferenceText: "40-70",
+        refLow: 40,
+        refHigh: 70,
+      }),
+    ],
+    neutrophils,
+  ).groups[0]?.status,
+  "Available",
+);
+assert.equal(
+  cover([observation("random-glucose", { modifier: "random" })]).groups.find(
+    (group) => group.id === "glucose",
+  )?.status,
+  "Available",
+);
+assert.equal(
+  cover([observation("fasting-on-random", { modifier: "fasting" })]).groups.find(
+    (group) => group.id === "glucose",
+  )?.status,
+  "Incompatible",
+);
 
 const censored = cover([
   observation("censored", { value: "<5", valueText: "<5" }),

@@ -1,3 +1,4 @@
+import { getMeasurementDefinition } from "../biomarkers/measurement-resolution";
 import { snakeCaseToken } from "../biomarkers/normalize";
 import type { ResolverResult } from "../biomarkers/types";
 import { coerceClinicalModifier, type ValueKind } from "../biomarkers/qualitative";
@@ -112,6 +113,34 @@ function canonicalModifier(value: string | null | undefined): string | null {
   return token === "postprandial" ? "post_prandial" : token;
 }
 
+function mealTimingModifier(
+  value: string | null | undefined,
+): "fasting" | "post_prandial" | null {
+  const modifier = canonicalModifier(value);
+  return modifier === "fasting" || modifier === "post_prandial" ? modifier : null;
+}
+
+function modifierCompatible(
+  measurementKey: string,
+  expected: string | null,
+  actual: string | null,
+): boolean {
+  if (expected !== null) return canonicalModifier(actual) === expected;
+  const definition = getMeasurementDefinition(measurementKey);
+  if (!definition) return false;
+  if (definition.requiredModifiers?.length) {
+    const modifier =
+      mealTimingModifier(actual) ?? snakeCaseToken(actual ?? "");
+    return (
+      !!modifier &&
+      modifier !== "none" &&
+      definition.requiredModifiers.includes(modifier)
+    );
+  }
+  const timing = mealTimingModifier(actual);
+  return !timing || definition.timing === timing;
+}
+
 function specimenCompatible(expected: string, actual: string | null): boolean {
   const stated = snakeCaseToken(actual ?? "");
   if (!stated || stated === "unspecified" || stated === "none" || stated === "unknown")
@@ -157,7 +186,11 @@ function classify(
   if (!alternative) return null;
   if (
     !specimenCompatible(alternative.specimen, observation.specimen) ||
-    canonicalModifier(observation.modifier) !== alternative.modifier
+    !modifierCompatible(
+      alternative.measurementKey,
+      alternative.modifier,
+      observation.modifier,
+    )
   ) {
     return {
       status: "Incompatible",
